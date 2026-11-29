@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     * {
-      font-family: 'Segoe UI', Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -15,8 +15,9 @@
 
     body {
       background-color: #f0f4fc;
-      padding: 16px;
+      padding: 14px;
       color: #0f172a;
+      padding-bottom: 32px;
     }
 
     .container {
@@ -28,10 +29,10 @@
     .dash-header {
       background: linear-gradient(135deg, #0B2C70, #1E4BB8);
       color: #ffffff;
-      padding: 20px 22px;
-      border-radius: 20px;
-      box-shadow: 0 8px 20px rgba(11, 44, 112, 0.25);
-      margin-bottom: 18px;
+      padding: 18px 20px;
+      border-radius: 18px;
+      box-shadow: 0 8px 20px rgba(11, 44, 112, 0.22);
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -40,124 +41,55 @@
 
     .dash-header h2 {
       font-weight: 800;
-      font-size: 20px;
-      margin-bottom: 4px;
+      font-size: 19px;
+      margin-bottom: 3px;
       letter-spacing: 0.3px;
     }
 
     .dash-header p {
       opacity: 0.92;
-      font-size: 13px;
+      font-size: 12.5px;
     }
 
     .btn-admin-link {
       background: rgba(255, 255, 255, 0.16);
       color: #ffffff;
-      padding: 9px 14px;
-      border-radius: 12px;
-      font-size: 13px;
+      padding: 9px 13px;
+      border-radius: 11px;
+      font-size: 12.5px;
       font-weight: 700;
       border: 1px solid rgba(255, 255, 255, 0.28);
       white-space: nowrap;
       cursor: pointer;
-      transition: background 0.2s ease, transform 0.15s ease;
-    }
-
-    .btn-admin-link:hover {
-      background: rgba(255, 255, 255, 0.26);
     }
 
     .btn-admin-link:active {
       transform: scale(0.97);
     }
 
-    /* GRID KARTU STATISTIK */
-    .card-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .stat-card {
+    /* FILTER WILAYAH GLOBAL */
+    .filter-bar {
       background: #ffffff;
-      padding: 18px;
-      border-radius: 18px;
-      box-shadow: 0 4px 14px rgba(11, 44, 112, 0.12);
-      transition: transform 0.2s ease;
-    }
-
-    .stat-card:active {
-      transform: translateY(-3px);
-    }
-
-    .stat-card h4 {
-      color: #64748b;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      margin-bottom: 6px;
-    }
-
-    .stat-card .angka {
-      font-size: 24px;
-      font-weight: 800;
-      color: #1E4BB8;
-      margin: 4px 0;
-      word-break: break-word;
-    }
-
-    .stat-card .keterangan {
-      font-size: 13px;
-      color: #0B2C70;
-      font-weight: 600;
-    }
-
-    .stat-card .sub-info {
-      font-size: 11px;
-      color: #64748b;
-      margin-top: 4px;
-      font-weight: 600;
-    }
-
-    /* KONTAINER GRAFIK */
-    .chart-container {
-      background: #ffffff;
-      padding: 20px;
-      border-radius: 18px;
-      box-shadow: 0 4px 14px rgba(11, 44, 112, 0.12);
-      margin-bottom: 18px;
-    }
-
-    .chart-header-row {
+      padding: 10px 12px;
+      border-radius: 14px;
+      box-shadow: 0 3px 10px rgba(11, 44, 112, 0.08);
+      margin-bottom: 14px;
       display: flex;
-      flex-direction: column;
       align-items: center;
       gap: 10px;
-      margin-bottom: 14px;
     }
 
-    .chart-container h3 {
-      color: #0B2C70;
-      text-align: center;
-      font-size: 15px;
-      font-weight: 800;
-    }
-
-    .chart-sub-caption {
-      text-align: center;
+    .filter-bar label {
       font-size: 12px;
-      color: #475569;
-      font-weight: 600;
-      margin-top: 4px;
-      margin-bottom: 14px;
+      font-weight: 800;
+      color: #1e3a8a;
+      white-space: nowrap;
     }
 
     .filter-kec-select {
       width: 100%;
-      max-width: 320px;
-      padding: 9px 12px;
-      border-radius: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
       border: 1.5px solid #cbd5e1;
       background-color: #f8fafc;
       color: #0f172a;
@@ -172,69 +104,203 @@
       background-color: #ffffff;
     }
 
-    /* DONUT + ANGKA DI TENGAH */
-    .donut-wrap {
-      position: relative;
-      max-width: 260px;
-      margin: 0 auto;
+    /* GRID 4 KARTU STATISTIK */
+    .card-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
     }
 
-    .donut-center-text {
-      position: absolute;
-      top: 42%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      pointer-events: none;
+    .stat-card {
+      background: #ffffff;
+      padding: 15px 16px;
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(11, 44, 112, 0.09);
     }
 
-    .donut-center-text .persen-besar {
-      font-size: 28px;
-      font-weight: 800;
-      color: #0B2C70;
-      line-height: 1.1;
-    }
-
-    .donut-center-text .persen-label {
-      font-size: 11px;
-      font-weight: 700;
+    .stat-card h4 {
       color: #64748b;
-      text-transform: uppercase;
-      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
     }
 
-    .bar-wrap {
+    .stat-card .angka {
+      font-size: 24px;
+      font-weight: 800;
+      color: #1E4BB8;
+      line-height: 1.15;
+      margin: 2px 0 4px;
+    }
+
+    .stat-card.green .angka {
+      color: #059669;
+    }
+
+    .stat-card .keterangan {
+      font-size: 12px;
+      color: #0B2C70;
+      font-weight: 700;
+    }
+
+    .stat-card .sub-info {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    /* KONTAINER SECTION */
+    .section-card {
+      background: #ffffff;
+      padding: 18px 16px;
+      border-radius: 18px;
+      box-shadow: 0 4px 14px rgba(11, 44, 112, 0.09);
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      color: #0B2C70;
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    /* PERINGKAT BATANG HORIZONTAL LURUS (RATA KIRI-KANAN) */
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .rank-row {
+      display: grid;
+      grid-template-columns: 24px minmax(105px, 1.15fr) 1fr auto;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .rank-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .rank-row.top-1 .rank-num {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .rank-row.top-2 .rank-num {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .rank-row.top-3 .rank-num {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .rank-name-wrap {
+      min-width: 0;
+    }
+
+    .rank-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-ktp-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .rank-bar-track {
+      width: 100%;
+      height: 11px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .rank-bar-fill {
+      height: 100%;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .rank-row.has-val .rank-bar-fill {
+      background: linear-gradient(90deg, #1E4BB8, #3b82f6);
+    }
+
+    .rank-row.top-1.has-val .rank-bar-fill {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+
+    .rank-val {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: right;
+      min-width: 36px;
+      white-space: nowrap;
+    }
+
+    /* GRAFIK GARIS TREN SUARA MASUK */
+    .line-wrap {
       position: relative;
       width: 100%;
-      min-height: 270px;
+      height: 210px;
     }
 
     /* LEADERBOARD TOP 5 DESA */
     .top-desa-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      margin-top: 10px;
+      gap: 10px;
     }
 
     .top-desa-item {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
-      padding: 11px 13px;
+      padding: 11px 12px;
     }
 
     .top-desa-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
-      font-size: 13px;
       margin-bottom: 6px;
     }
 
     .top-desa-name {
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 800;
       color: #0f172a;
     }
 
@@ -245,14 +311,15 @@
     }
 
     .top-desa-stat {
+      font-size: 13px;
       font-weight: 800;
-      color: #1E4BB8;
+      color: #059669;
       white-space: nowrap;
     }
 
     .progress-track {
       width: 100%;
-      height: 8px;
+      height: 7px;
       background: #e2e8f0;
       border-radius: 999px;
       overflow: hidden;
@@ -276,10 +343,9 @@
 
     .footer-note {
       text-align: center;
-      font-size: 12px;
+      font-size: 11.5px;
       color: #64748b;
       margin-top: 6px;
-      margin-bottom: 14px;
     }
   </style>
 </head>
@@ -294,66 +360,69 @@
       <button type="button" id="btnPanelAdmin" class="btn-admin-link">Panel Admin →</button>
     </div>
 
-    <!-- KARTU STATISTIK -->
-    <div class="card-grid">
-      <div class="stat-card">
-        <h4>JUMLAH TIM</h4>
-        <div class="angka" id="statTim">0</div>
-        <div class="keterangan" id="ketTimWilayah">👥 Total Semua Tim</div>
-        <div class="sub-info" id="subTimInfo">Admin Desa • Pengepul • Saksi</div>
-      </div>
+    <!-- FILTER WILAYAH UTAMA -->
+    <div class="filter-bar">
+      <label for="filterKecGrafik">📍 Wilayah:</label>
+      <select id="filterKecGrafik" class="filter-kec-select" aria-label="Filter Wilayah">
+        <option value="">Semua Kecamatan (9 Kecamatan)</option>
+      </select>
+    </div>
 
-      <div class="stat-card">
+    <!-- 4 KARTU STATISTIK RINGKAS -->
+    <div class="card-grid">
+      <div class="stat-card green">
         <h4>SUARA MASUK</h4>
         <div class="angka" id="statSuara">0</div>
-        <div class="keterangan" id="ketSuaraWilayah">🗳️ Total Semua Suara</div>
-        <div class="sub-info" id="subSuaraDetail">0 / 0 TPS • Tidak sah: 0</div>
+        <div class="keterangan" id="ketSuaraTps">🗳️ 0 / 0 TPS lapor</div>
+        <div class="sub-info" id="subSuaraTidakSah">Tidak sah: 0 suara</div>
       </div>
 
       <div class="stat-card">
-        <h4>TARGET KESELURUHAN</h4>
-        <div class="angka" id="statTarget">0</div>
-        <div class="keterangan" id="ketTargetWilayah">📋 Total Target KTP</div>
+        <h4>KTP TERKUMPUL</h4>
+        <div class="angka" id="statKtp">0</div>
+        <div class="keterangan" id="ketKtpPersen">📋 0% dari Target</div>
+        <div class="sub-info" id="subKtpTarget">Target: 0 KTP</div>
       </div>
 
       <div class="stat-card">
         <h4>TPS TERDAFTAR</h4>
         <div class="angka" id="statTotalTps">0</div>
-        <div class="keterangan" id="ketTotalTps">🗳️ Jumlah TPS</div>
+        <div class="keterangan" id="ketTotalTps">📍 0 Kecamatan</div>
+        <div class="sub-info" id="subTotalDesa">0 Desa terdaftar</div>
+      </div>
+
+      <div class="stat-card">
+        <h4>TIM LAPANGAN</h4>
+        <div class="angka" id="statTim">0</div>
+        <div class="keterangan">👥 Anggota Tim Aktif</div>
+        <div class="sub-info" id="subTimInfo">Admin • Pengepul • Saksi</div>
       </div>
     </div>
 
-    <!-- GRAFIK DONUT: TARGET KTP VS SUARA MASUK -->
-    <div class="chart-container">
-      <h3>📊 TARGET KTP VS SUARA MASUK</h3>
-      <div class="chart-sub-caption" id="donutSubCaption">0 dari 0 Target</div>
-      <div class="donut-wrap">
-        <canvas id="circleChart"></canvas>
-        <div class="donut-center-text">
-          <div class="persen-besar" id="donutPersenText">0%</div>
-          <div class="persen-label">Suara Masuk</div>
-        </div>
+    <!-- GRAFIK 1: PEROLEHAN SUARA PER KECAMATAN / DESA (BATANG HORIZONTAL LURUS) -->
+    <div class="section-card">
+      <div class="section-title" id="judulPeringkatWilayah">🏆 Perolehan Suara Per Kecamatan</div>
+      <div class="section-sub" id="subPeringkatWilayah">Urut dari yang tertinggi — lengkap dengan jumlah KTP</div>
+      <div id="rankWilayahList" class="rank-list">
+        <p style="font-size:13px; color:#64748b;">Memuat peringkat wilayah...</p>
       </div>
     </div>
 
-    <!-- GRAFIK BATANG PERBANDINGAN KTP VS SUARA -->
-    <div class="chart-container">
-      <div class="chart-header-row">
-        <h3 id="judulGrafikBatang">📈 KTP TERKUMPUL VS SUARA PER KECAMATAN</h3>
-        <select id="filterKecGrafik" class="filter-kec-select" aria-label="Filter Kecamatan Grafik">
-          <option value="">Semua Kecamatan (Rekap Kecamatan)</option>
-        </select>
-      </div>
-      <div class="bar-wrap">
-        <canvas id="barChart"></canvas>
+    <!-- GRAFIK 2: TREN SUARA MASUK (PAGI - SIANG - SORE - MALAM) -->
+    <div class="section-card">
+      <div class="section-title">📈 Tren Suara Masuk</div>
+      <div class="section-sub">Akumulasi suara masuk berdasarkan waktu laporan C1</div>
+      <div class="line-wrap">
+        <canvas id="trendChart"></canvas>
       </div>
     </div>
 
-    <!-- PERINGKAT 5 DESA TERATAS -->
-    <div class="chart-container">
-      <h3>🏆 PERINGKAT 5 DESA TERATAS (CAPAIAN SUARA & KTP)</h3>
+    <!-- GRAFIK 3: PERINGKAT 5 DESA TERATAS -->
+    <div class="section-card">
+      <div class="section-title">🥇 Peringkat 5 Desa Teratas</div>
+      <div class="section-sub">Perolehan suara &amp; progres pengumpulan KTP desa</div>
       <div id="topDesaList" class="top-desa-list">
-        <p style="font-size:13px; color:#64748b; text-align:center;">Memuat peringkat desa...</p>
+        <p style="font-size:13px; color:#64748b;">Memuat peringkat desa...</p>
       </div>
     </div>
 
@@ -363,185 +432,132 @@
   <script type="module">
     import { supabase } from './js/config.js';
 
-    const btnPanelAdmin = document.getElementById('btnPanelAdmin');
-    btnPanelAdmin.addEventListener('click', () => {
+    document.getElementById('btnPanelAdmin').addEventListener('click', () => {
       window.location.assign(new URL('./login.html', window.location.href).href);
     });
 
-    let donutChart = null;
-    let barChart = null;
-
-    let slidesTim = [];
-    let slideTimIndex = 0;
-
-    let slidesTarget = [];
-    let slideTargetIndex = 0;
-
-    let slidesTps = [];
-    let slideTpsIndex = 0;
-
-    let slidesSuara = [];
-    let slideSuaraIndex = 0;
-
+    let trendChart = null;
     let cacheKec = [];
     let cacheDesa = [];
+    let cacheTpsList = [];
     let cacheKtpRows = [];
     let cacheSuaraList = [];
+    let cacheTimList = [];
 
     const filterKecEl = document.getElementById('filterKecGrafik');
 
-    function tampilkanSlideTim() {
-      const angkaEl = document.getElementById('statTim');
-      const ketEl = document.getElementById('ketTimWilayah');
-      const subEl = document.getElementById('subTimInfo');
-      if (!angkaEl || !ketEl || !subEl || slidesTim.length === 0) return;
-
-      const aktif = slidesTim[slideTimIndex % slidesTim.length];
-      angkaEl.textContent = Number(aktif.jumlah || 0).toLocaleString('id-ID');
-      ketEl.textContent = aktif.label;
-      subEl.textContent = aktif.sub;
-    }
-
-    function tampilkanSlideTarget() {
-      const angkaEl = document.getElementById('statTarget');
-      const ketEl = document.getElementById('ketTargetWilayah');
-      if (!angkaEl || !ketEl || slidesTarget.length === 0) return;
-
-      const aktif = slidesTarget[slideTargetIndex % slidesTarget.length];
-      angkaEl.textContent = Number(aktif.target || 0).toLocaleString('id-ID');
-      ketEl.textContent = aktif.label;
-    }
-
-    function tampilkanSlideTps() {
-      const angkaEl = document.getElementById('statTotalTps');
-      const ketEl = document.getElementById('ketTotalTps');
-      if (!angkaEl || !ketEl || slidesTps.length === 0) return;
-
-      const aktif = slidesTps[slideTpsIndex % slidesTps.length];
-      angkaEl.textContent = Number(aktif.jumlah || 0).toLocaleString('id-ID');
-      ketEl.textContent = aktif.label;
-    }
-
-    function tampilkanSlideSuara() {
-      const angkaEl = document.getElementById('statSuara');
-      const ketEl = document.getElementById('ketSuaraWilayah');
-      const subEl = document.getElementById('subSuaraDetail');
-      if (!angkaEl || !ketEl || !subEl || slidesSuara.length === 0) return;
-
-      const aktif = slidesSuara[slideSuaraIndex % slidesSuara.length];
-      angkaEl.textContent = Number(aktif.suara || 0).toLocaleString('id-ID');
-      ketEl.textContent = aktif.label;
-      subEl.textContent = aktif.sub;
-    }
-
-    setInterval(() => {
-      if (slidesTim.length > 1) {
-        slideTimIndex = (slideTimIndex + 1) % slidesTim.length;
-        tampilkanSlideTim();
-      }
-      if (slidesTarget.length > 1) {
-        slideTargetIndex = (slideTargetIndex + 1) % slidesTarget.length;
-        tampilkanSlideTarget();
-      }
-      if (slidesSuara.length > 1) {
-        slideSuaraIndex = (slideSuaraIndex + 1) % slidesSuara.length;
-        tampilkanSlideSuara();
-      }
-      if (slidesTps.length > 1) {
-        slideTpsIndex = (slideTpsIndex + 1) % slidesTps.length;
-        tampilkanSlideTps();
-      }
-    }, 5000);
-
-    function initCharts() {
-      const circleCtx = document.getElementById('circleChart').getContext('2d');
-      donutChart = new Chart(circleCtx, {
-        type: 'doughnut',
+    function initTrendChart() {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      trendChart = new Chart(ctx, {
+        type: 'line',
         data: {
-          labels: ['Suara Masuk ✅', 'Sisa Target KTP ⏳'],
+          labels: ['Pagi', 'Siang', 'Sore', 'Malam'],
           datasets: [{
-            data: [0, 100],
-            backgroundColor: ['#1E4BB8', '#cbd5e1'],
-            borderWidth: 0
+            label: 'Total Suara Masuk',
+            data: [0, 0, 0, 0],
+            borderColor: '#1d4ed8',
+            backgroundColor: 'rgba(37, 99, 235, 0.14)',
+            borderWidth: 3,
+            pointBackgroundColor: '#1d4ed8',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            fill: true,
+            tension: 0.35
           }]
-        },
-        options: {
-          responsive: true,
-          cutout: '68%',
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { font: { weight: 'bold', size: 12 } }
-            }
-          }
-        }
-      });
-
-      const barCtx = document.getElementById('barChart').getContext('2d');
-      barChart = new Chart(barCtx, {
-        type: 'bar',
-        data: {
-          labels: [],
-          datasets: [
-            {
-              label: 'KTP Terkumpul',
-              data: [],
-              backgroundColor: '#38bdf8',
-              borderRadius: 6
-            },
-            {
-              label: 'Suara Masuk',
-              data: [],
-              backgroundColor: '#0B2C70',
-              borderRadius: 6
-            }
-          ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { font: { weight: 'bold', size: 12 } }
-            }
+            legend: { display: false }
           },
           scales: {
             y: {
               beginAtZero: true,
-              ticks: { precision: 0 }
+              ticks: { precision: 0, color: '#64748b', font: { size: 11 } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              ticks: { color: '#475569', font: { size: 12, weight: '600' } },
+              grid: { color: '#f1f5f9' }
             }
           }
         }
       });
     }
 
-    function updateGrafikBatang() {
-      if (!barChart) return;
-
+    function renderSemuaKomponen() {
       const selectedKecId = filterKecEl.value;
-      const judulEl = document.getElementById('judulGrafikBatang');
+
+      // Deduplikasi desa berdasarkan ID agar tidak pernah muncul ganda
+      const uniqueDesaMap = new Map();
+      cacheDesa.forEach(d => {
+        if (!uniqueDesaMap.has(d.id)) uniqueDesaMap.set(d.id, d);
+      });
+      const allUniqueDesa = Array.from(uniqueDesaMap.values());
 
       const desaToKec = new Map();
-      cacheDesa.forEach(d => {
+      allUniqueDesa.forEach(d => {
         if (d.kecamatan_id) desaToKec.set(d.id, d.kecamatan_id);
       });
 
+      const filteredDesa = selectedKecId
+        ? allUniqueDesa.filter(d => String(d.kecamatan_id) === selectedKecId)
+        : allUniqueDesa;
+      const allowedDesaIds = new Set(filteredDesa.map(d => d.id));
+
+      const filteredTps = cacheTpsList.filter(t => allowedDesaIds.has(t.desa_id));
+      const filteredKtp = cacheKtpRows.filter(r => allowedDesaIds.has(r.desa_id));
+      const filteredSuara = cacheSuaraList.filter(s => allowedDesaIds.has(s.desa_id));
+      const filteredTim = cacheTimList.filter(u =>
+        u.role !== 'super_admin' && (!selectedKecId || allowedDesaIds.has(u.desa_id))
+      );
+
+      // 1. Update 4 Kartu Statistik
+      const totalSuara = filteredSuara.reduce((acc, s) => acc + Number(s.suara_calon || 0), 0);
+      const totalTidakSah = filteredSuara.reduce((acc, s) => acc + Number(s.suara_tidak_sah || 0), 0);
+      const jmlTpsLapor = filteredSuara.length;
+      const jmlTpsTotal = filteredTps.length;
+
+      const totalKtp = filteredKtp.length;
+      const totalTargetKtp = filteredDesa.reduce((acc, d) => acc + Number(d.target_ktp || 0), 0);
+      const persenKtp = totalTargetKtp > 0 ? Math.min(100, Math.round((totalKtp / totalTargetKtp) * 100)) : 0;
+
+      document.getElementById('statSuara').textContent = totalSuara.toLocaleString('id-ID');
+      document.getElementById('ketSuaraTps').textContent = `🗳️ ${jmlTpsLapor} / ${jmlTpsTotal} TPS sudah lapor`;
+      document.getElementById('subSuaraTidakSah').textContent = `Tidak sah: ${totalTidakSah.toLocaleString('id-ID')} suara`;
+
+      document.getElementById('statKtp').textContent = totalKtp.toLocaleString('id-ID');
+      document.getElementById('ketKtpPersen').textContent = `📋 ${persenKtp}% dari Target`;
+      document.getElementById('subKtpTarget').textContent = `Target: ${totalTargetKtp.toLocaleString('id-ID')} KTP`;
+
+      document.getElementById('statTotalTps').textContent = `${jmlTpsTotal.toLocaleString('id-ID')} TPS`;
+      document.getElementById('ketTotalTps').textContent = selectedKecId
+        ? `🏘️ ${filteredDesa.length} Desa di kecamatan ini`
+        : `📍 ${cacheKec.length} Kecamatan`;
+      document.getElementById('subTotalDesa').textContent = `${filteredDesa.length} Desa terdaftar`;
+
+      const jmlAdmin = filteredTim.filter(u => u.role === 'admin_desa').length;
+      const jmlPengepul = filteredTim.filter(u => u.role === 'pengepul').length;
+      const jmlSaksi = filteredTim.filter(u => u.role === 'saksi').length;
+      document.getElementById('statTim').textContent = filteredTim.length.toLocaleString('id-ID');
+      document.getElementById('subTimInfo').textContent = `Admin: ${jmlAdmin} • KTP: ${jmlPengepul} • Saksi: ${jmlSaksi}`;
+
+      // 2. Render Peringkat Batang Horizontal Lurus (Per Kecamatan atau Per Desa)
+      const rankListEl = document.getElementById('rankWilayahList');
+      const judulRankEl = document.getElementById('judulPeringkatWilayah');
+      const subRankEl = document.getElementById('subPeringkatWilayah');
+
+      let itemsRank = [];
       if (!selectedKecId) {
-        judulEl.textContent = '📈 KTP TERKUMPUL VS SUARA PER KECAMATAN';
+        judulRankEl.textContent = '🏆 Perolehan Suara Per Kecamatan';
+        subRankEl.textContent = 'Urut dari yang tertinggi — lengkap dengan jumlah KTP';
 
-        const ktpPerKec = new Map();
         const suaraPerKec = new Map();
+        const ktpPerKec = new Map();
         cacheKec.forEach(k => {
-          ktpPerKec.set(k.id, 0);
           suaraPerKec.set(k.id, 0);
-        });
-
-        cacheKtpRows.forEach(row => {
-          const kecId = row.desa?.kecamatan_id || desaToKec.get(row.desa_id);
-          if (kecId && ktpPerKec.has(kecId)) {
-            ktpPerKec.set(kecId, ktpPerKec.get(kecId) + 1);
-          }
+          ktpPerKec.set(k.id, 0);
         });
 
         cacheSuaraList.forEach(s => {
@@ -551,127 +567,160 @@
           }
         });
 
-        barChart.data.labels = cacheKec.map(k => k.nama_kecamatan);
-        barChart.data.datasets[0].data = cacheKec.map(k => ktpPerKec.get(k.id) || 0);
-        barChart.data.datasets[1].data = cacheKec.map(k => suaraPerKec.get(k.id) || 0);
-        barChart.update();
-      } else {
-        const kecObj = cacheKec.find(k => String(k.id) === selectedKecId);
-        const namaKec = kecObj ? kecObj.nama_kecamatan : 'Kecamatan';
-        judulEl.textContent = `📈 KTP VS SUARA PER DESA • ${namaKec.toUpperCase()}`;
-
-        const desaDiKec = cacheDesa.filter(d => String(d.kecamatan_id) === selectedKecId);
-        const ktpPerDesa = new Map();
-        const suaraPerDesa = new Map();
-        desaDiKec.forEach(d => {
-          ktpPerDesa.set(d.id, 0);
-          suaraPerDesa.set(d.id, 0);
-        });
-
-        cacheKtpRows.forEach(row => {
-          if (row.desa_id && ktpPerDesa.has(row.desa_id)) {
-            ktpPerDesa.set(row.desa_id, ktpPerDesa.get(row.desa_id) + 1);
+        cacheKtpRows.forEach(r => {
+          const kecId = r.desa?.kecamatan_id || desaToKec.get(r.desa_id);
+          if (kecId && ktpPerKec.has(kecId)) {
+            ktpPerKec.set(kecId, ktpPerKec.get(kecId) + 1);
           }
         });
 
-        cacheSuaraList.forEach(s => {
-          if (s.desa_id && suaraPerDesa.has(s.desa_id)) {
+        itemsRank = cacheKec.map(k => ({
+          nama: k.nama_kecamatan.replace(/^Kecamatan\s+/i, ''),
+          suara: suaraPerKec.get(k.id) || 0,
+          ktp: ktpPerKec.get(k.id) || 0
+        }));
+      } else {
+        const kecObj = cacheKec.find(k => String(k.id) === selectedKecId);
+        judulRankEl.textContent = `🏆 Perolehan Suara Per Desa (${kecObj?.nama_kecamatan || ''})`;
+        subRankEl.textContent = 'Urut dari yang tertinggi di kecamatan terpilih';
+
+        const suaraPerDesa = new Map();
+        const ktpPerDesa = new Map();
+        filteredDesa.forEach(d => {
+          suaraPerDesa.set(d.id, 0);
+          ktpPerDesa.set(d.id, 0);
+        });
+
+        filteredSuara.forEach(s => {
+          if (suaraPerDesa.has(s.desa_id)) {
             suaraPerDesa.set(s.desa_id, suaraPerDesa.get(s.desa_id) + Number(s.suara_calon || 0));
           }
         });
 
-        barChart.data.labels = desaDiKec.map(d => d.nama_desa);
-        barChart.data.datasets[0].data = desaDiKec.map(d => ktpPerDesa.get(d.id) || 0);
-        barChart.data.datasets[1].data = desaDiKec.map(d => suaraPerDesa.get(d.id) || 0);
-        barChart.update();
+        filteredKtp.forEach(r => {
+          if (ktpPerDesa.has(r.desa_id)) {
+            ktpPerDesa.set(r.desa_id, ktpPerDesa.get(r.desa_id) + 1);
+          }
+        });
+
+        itemsRank = filteredDesa.map(d => ({
+          nama: d.nama_desa.replace(/^Desa\s+/i, ''),
+          suara: suaraPerDesa.get(d.id) || 0,
+          ktp: ktpPerDesa.get(d.id) || 0
+        }));
       }
-    }
 
-    function updateTopDesaLeaderboard() {
-      const containerEl = document.getElementById('topDesaList');
-      if (!containerEl) return;
-
-      const selectedKecId = filterKecEl.value;
-      const kecMap = new Map();
-      cacheKec.forEach(k => kecMap.set(k.id, k.nama_kecamatan));
-
-      const ktpPerDesa = new Map();
-      cacheKtpRows.forEach(row => {
-        if (row.desa_id) {
-          ktpPerDesa.set(row.desa_id, (ktpPerDesa.get(row.desa_id) || 0) + 1);
-        }
+      itemsRank.sort((a, b) => {
+        if (b.suara !== a.suara) return b.suara - a.suara;
+        if (b.ktp !== a.ktp) return b.ktp - a.ktp;
+        return a.nama.localeCompare(b.nama);
       });
 
-      const suaraPerDesa = new Map();
-      cacheSuaraList.forEach(s => {
-        if (s.desa_id) {
-          suaraPerDesa.set(s.desa_id, (suaraPerDesa.get(s.desa_id) || 0) + Number(s.suara_calon || 0));
-        }
+      const maxSuara = Math.max(...itemsRank.map(i => i.suara), 0);
+
+      rankListEl.innerHTML = itemsRank.length > 0
+        ? itemsRank.map((item, idx) => {
+            const widthPct = maxSuara > 0 ? Math.round((item.suara / maxSuara) * 100) : 0;
+            const rankClass = idx === 0 ? 'top-1' : idx === 1 ? 'top-2' : idx === 2 ? 'top-3' : '';
+            const hasValClass = item.suara > 0 ? 'has-val' : '';
+            return `
+              <div class="rank-row ${rankClass} ${hasValClass}">
+                <div class="rank-num">${idx + 1}</div>
+                <div class="rank-name-wrap">
+                  <div class="rank-name">${item.nama}</div>
+                  <div class="rank-ktp-sub">${item.ktp.toLocaleString('id-ID')} KTP</div>
+                </div>
+                <div class="rank-bar-track">
+                  <div class="rank-bar-fill" style="width:${widthPct}%;"></div>
+                </div>
+                <div class="rank-val">${item.suara.toLocaleString('id-ID')}</div>
+              </div>
+            `;
+          }).join('')
+        : `<p style="font-size:13px; color:#64748b;">Belum ada data wilayah.</p>`;
+
+      // 3. Update Grafik Garis Tren Suara Masuk (Pagi, Siang, Sore, Malam)
+      if (trendChart) {
+        let pagi = 0;
+        let siang = 0;
+        let sore = 0;
+        let malam = 0;
+
+        filteredSuara.forEach(s => {
+          const suara = Number(s.suara_calon || 0);
+          const jam = s.created_at ? new Date(s.created_at).getHours() : 12;
+          if (jam < 11) pagi += suara;
+          else if (jam < 15) siang += suara;
+          else if (jam < 18) sore += suara;
+          else malam += suara;
+        });
+
+        // Akumulasi progresif dari pagi hingga malam
+        const cumPagi = pagi;
+        const cumSiang = cumPagi + siang;
+        const cumSore = cumSiang + sore;
+        const cumMalam = cumSore + malam;
+
+        trendChart.data.datasets[0].data = [cumPagi, cumSiang, cumSore, cumMalam];
+        trendChart.update();
+      }
+
+      // 4. Update Peringkat 5 Desa Teratas (Bebas duplikat)
+      const topDesaEl = document.getElementById('topDesaList');
+      const kecNameMap = new Map(cacheKec.map(k => [k.id, k.nama_kecamatan]));
+
+      const ktpPerDesaMap = new Map();
+      filteredKtp.forEach(r => {
+        ktpPerDesaMap.set(r.desa_id, (ktpPerDesaMap.get(r.desa_id) || 0) + 1);
       });
 
-      const uniqueDesaMap = new Map();
-      cacheDesa.forEach(d => {
-        if (!uniqueDesaMap.has(d.id)) {
-          uniqueDesaMap.set(d.id, d);
-        }
+      const suaraPerDesaMap = new Map();
+      filteredSuara.forEach(s => {
+        suaraPerDesaMap.set(s.desa_id, (suaraPerDesaMap.get(s.desa_id) || 0) + Number(s.suara_calon || 0));
       });
 
-      const kandidatDesa = Array.from(uniqueDesaMap.values()).filter(d =>
-        !selectedKecId || String(d.kecamatan_id) === selectedKecId
-      );
-
-      const ranked = kandidatDesa
+      const top5Desa = filteredDesa
         .map(d => {
-          const ktp = ktpPerDesa.get(d.id) || 0;
-          const suara = suaraPerDesa.get(d.id) || 0;
+          const ktp = ktpPerDesaMap.get(d.id) || 0;
+          const suara = suaraPerDesaMap.get(d.id) || 0;
           const target = Number(d.target_ktp || 0);
-          const pct = target > 0 ? Math.min(100, (suara / target) * 100) : 0;
+          const pctKtp = target > 0 ? Math.min(100, Math.round((ktp / target) * 100)) : 0;
           return {
             namaDesa: d.nama_desa,
-            namaKec: kecMap.get(d.kecamatan_id) || '',
+            namaKec: kecNameMap.get(d.kecamatan_id) || '',
             ktp,
             suara,
             target,
-            pct
+            pctKtp
           };
         })
         .sort((a, b) => {
           if (b.suara !== a.suara) return b.suara - a.suara;
-          if (b.pct !== a.pct) return b.pct - a.pct;
-          return b.ktp - a.ktp;
+          if (b.ktp !== a.ktp) return b.ktp - a.ktp;
+          return a.namaDesa.localeCompare(b.namaDesa);
         })
         .slice(0, 5);
 
-      if (ranked.length === 0) {
-        containerEl.innerHTML = `<p style="font-size:13px; color:#64748b; text-align:center;">Belum ada data desa untuk ditampilkan.</p>`;
-        return;
-      }
-
-      containerEl.innerHTML = ranked.map((item, idx) => {
-        const pctLabel = item.target > 0
-          ? `${item.pct < 1 && item.pct > 0 ? item.pct.toFixed(1) : Math.round(item.pct)}%`
-          : '0%';
-        const barWidth = Math.min(100, Math.max(0, item.pct));
-
-        return `
-          <div class="top-desa-item">
-            <div class="top-desa-top">
-              <div>
-                <span class="top-desa-name">#${idx + 1} ${item.namaDesa}</span>
-                ${item.namaKec ? `<div class="top-desa-kec">${item.namaKec}</div>` : ''}
+      topDesaEl.innerHTML = top5Desa.length > 0
+        ? top5Desa.map((item, idx) => `
+            <div class="top-desa-item">
+              <div class="top-desa-top">
+                <div>
+                  <div class="top-desa-name">#${idx + 1} ${item.namaDesa}</div>
+                  ${item.namaKec ? `<div class="top-desa-kec">${item.namaKec}</div>` : ''}
+                </div>
+                <div class="top-desa-stat">${item.suara.toLocaleString('id-ID')} Suara</div>
               </div>
-              <span class="top-desa-stat">${item.suara.toLocaleString('id-ID')} Suara (${pctLabel})</span>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${item.pctKtp}%;"></div>
+              </div>
+              <div class="top-desa-meta">
+                <span>KTP: ${item.ktp.toLocaleString('id-ID')} / ${item.target.toLocaleString('id-ID')} (${item.pctKtp}%)</span>
+                <span>Target KTP: ${item.target.toLocaleString('id-ID')}</span>
+              </div>
             </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width:${barWidth}%;"></div>
-            </div>
-            <div class="top-desa-meta">
-              <span>Target KTP: ${item.target.toLocaleString('id-ID')}</span>
-              <span>KTP Terkumpul: ${item.ktp.toLocaleString('id-ID')}</span>
-            </div>
-          </div>
-        `;
-      }).join('');
+          `).join('')
+        : `<p style="font-size:13px; color:#64748b;">Belum ada data desa.</p>`;
     }
 
     async function muatDashboardLive() {
@@ -681,17 +730,17 @@
         const [
           { data: dKec, error: errKec },
           { data: dDesa, error: errDesa },
-          { data: dTpsRows, count: totalTps, error: errTps },
-          { data: dKtpRows, count: totalKtp, error: errKtp },
+          { data: dTpsRows, error: errTps },
+          { data: dKtpRows, error: errKtp },
           { data: dSuara, error: errSuara },
-          { data: dTimRows, error: errTim }
+          { data: dTimRows }
         ] = await Promise.all([
           supabase.from('kecamatan').select('id, nama_kecamatan').order('nama_kecamatan', { ascending: true }),
           supabase.from('desa').select('id, nama_desa, kecamatan_id, target_ktp').order('nama_desa', { ascending: true }),
           supabase.from('tps').select('id, desa_id'),
-          supabase.from('data_ktp').select('id, desa_id, desa(kecamatan_id)', { count: 'exact' }),
-          supabase.from('suara_tps').select('desa_id, suara_calon, suara_tidak_sah, desa(kecamatan_id)'),
-          supabase.from('users_tim').select('id, desa_id, role')
+          supabase.from('data_ktp').select('id, desa_id, desa(kecamatan_id)').limit(20000),
+          supabase.from('suara_tps').select('desa_id, suara_calon, suara_tidak_sah, created_at, desa(kecamatan_id)'),
+          supabase.from('users_tim').select('id, desa_id, role').eq('aktif', true)
         ]);
 
         if (errKec || errDesa || errTps || errKtp || errSuara) {
@@ -700,160 +749,18 @@
 
         cacheKec = dKec || [];
         cacheDesa = dDesa || [];
+        cacheTpsList = dTpsRows || [];
         cacheKtpRows = dKtpRows || [];
         cacheSuaraList = dSuara || [];
-
-        const rawTim = errTim ? [] : (dTimRows || []);
-        const timLapangan = rawTim.filter(u => u.role !== 'super_admin');
-        const daftarTimAktif = timLapangan.length > 0 ? timLapangan : rawTim;
+        cacheTimList = dTimRows || [];
 
         const pilihanLama = filterKecEl.value;
         filterKecEl.innerHTML =
-          '<option value="">Semua Kecamatan (Rekap Kecamatan)</option>' +
+          `<option value="">Semua Kecamatan (${cacheKec.length} Kecamatan)</option>` +
           cacheKec.map(k => `<option value="${k.id}">📍 ${k.nama_kecamatan}</option>`).join('');
         filterKecEl.value = pilihanLama;
 
-        const tpsList = dTpsRows || [];
-        const tpsSemua = Number(totalTps ?? tpsList.length);
-        const targetKtp = cacheDesa.reduce((acc, d) => acc + Number(d.target_ktp || 0), 0);
-
-        const totalSuara = cacheSuaraList.reduce((acc, s) => acc + Number(s.suara_calon || 0), 0);
-        const totalTidakSah = cacheSuaraList.reduce((acc, s) => acc + Number(s.suara_tidak_sah || 0), 0);
-        const tpsMasuk = cacheSuaraList.length;
-
-        const persenSuaraRaw = targetKtp > 0 ? (totalSuara / targetKtp) * 100 : 0;
-        const persenSuaraBulat = targetKtp > 0
-          ? (persenSuaraRaw > 0 && persenSuaraRaw < 1 ? 1 : Math.min(100, Math.round(persenSuaraRaw)))
-          : 0;
-
-        const suaraTercapai = Math.min(totalSuara, targetKtp);
-        const sisaTargetSuara = Math.max(0, targetKtp - totalSuara);
-
-        const jumlahAdminDesa = daftarTimAktif.filter(u => u.role === 'admin_desa').length;
-        const jumlahPengepul = daftarTimAktif.filter(u => u.role === 'pengepul').length;
-        const jumlahSaksi = daftarTimAktif.filter(u => u.role === 'saksi').length;
-
-        const timPerDesaMap = new Map();
-        daftarTimAktif.forEach(u => {
-          if (u.desa_id) {
-            timPerDesaMap.set(u.desa_id, (timPerDesaMap.get(u.desa_id) || 0) + 1);
-          }
-        });
-
-        const ringkasanPeran = (jumlahAdminDesa + jumlahPengepul + jumlahSaksi) > 0
-          ? `Admin: ${jumlahAdminDesa} • KTP: ${jumlahPengepul} • Saksi: ${jumlahSaksi}`
-          : 'Admin Desa • Pengepul • Saksi';
-
-        const nextSlidesTim = [
-          {
-            jumlah: daftarTimAktif.length,
-            label: '👥 Total Semua Tim',
-            sub: ringkasanPeran
-          }
-        ];
-
-        cacheDesa.forEach(d => {
-          const jmlTimDesa = timPerDesaMap.get(d.id) || 0;
-          if (jmlTimDesa > 0) {
-            nextSlidesTim.push({
-              jumlah: jmlTimDesa,
-              label: `🏘️ ${d.nama_desa}`,
-              sub: 'Tim desa aktif'
-            });
-          }
-        });
-        slidesTim = nextSlidesTim;
-        slideTimIndex = 0;
-
-        const nextSlidesTarget = [
-          {
-            target: targetKtp,
-            label: '📋 Total Target KTP'
-          }
-        ];
-        cacheDesa.forEach(d => {
-          const targetDesa = Number(d.target_ktp || 0);
-          if (targetDesa > 0) {
-            nextSlidesTarget.push({
-              target: targetDesa,
-              label: `🏘️ ${d.nama_desa}`
-            });
-          }
-        });
-        slidesTarget = nextSlidesTarget;
-        slideTargetIndex = 0;
-
-        const tpsPerDesaMap = new Map();
-        tpsList.forEach(t => {
-          if (t.desa_id) {
-            tpsPerDesaMap.set(t.desa_id, (tpsPerDesaMap.get(t.desa_id) || 0) + 1);
-          }
-        });
-
-        const suaraPerDesaMap = new Map();
-        const tpsMasukPerDesaMap = new Map();
-        cacheSuaraList.forEach(s => {
-          if (s.desa_id) {
-            suaraPerDesaMap.set(s.desa_id, (suaraPerDesaMap.get(s.desa_id) || 0) + Number(s.suara_calon || 0));
-            tpsMasukPerDesaMap.set(s.desa_id, (tpsMasukPerDesaMap.get(s.desa_id) || 0) + 1);
-          }
-        });
-
-        const nextSlidesTps = [
-          { jumlah: tpsSemua, label: '🗳️ Total Semua TPS' }
-        ];
-        cacheDesa.forEach(d => {
-          const jml = tpsPerDesaMap.get(d.id) || 0;
-          if (jml > 0) {
-            nextSlidesTps.push({
-              jumlah: jml,
-              label: `🏘️ ${d.nama_desa}`
-            });
-          }
-        });
-        slidesTps = nextSlidesTps;
-        slideTpsIndex = 0;
-
-        const nextSlidesSuara = [
-          {
-            suara: totalSuara,
-            label: '🗳️ Total Semua Suara',
-            sub: `✅ ${tpsMasuk.toLocaleString('id-ID')} / ${tpsSemua.toLocaleString('id-ID')} TPS • Tidak sah: ${totalTidakSah.toLocaleString('id-ID')}`
-          }
-        ];
-        cacheDesa.forEach(d => {
-          const jmlTpsDesa = tpsPerDesaMap.get(d.id) || 0;
-          const suaraDesa = suaraPerDesaMap.get(d.id) || 0;
-          const tpsMasukDesa = tpsMasukPerDesaMap.get(d.id) || 0;
-          if (jmlTpsDesa > 0 || suaraDesa > 0) {
-            nextSlidesSuara.push({
-              suara: suaraDesa,
-              label: `🏘️ ${d.nama_desa}`,
-              sub: `✅ ${tpsMasukDesa} / ${jmlTpsDesa} TPS masuk`
-            });
-          }
-        });
-        slidesSuara = nextSlidesSuara;
-        slideSuaraIndex = 0;
-
-        tampilkanSlideTim();
-        tampilkanSlideSuara();
-        tampilkanSlideTarget();
-        tampilkanSlideTps();
-
-        document.getElementById('donutPersenText').textContent = `${persenSuaraBulat}%`;
-        document.getElementById('donutSubCaption').textContent =
-          `${totalSuara.toLocaleString('id-ID')} Suara dari ${targetKtp.toLocaleString('id-ID')} Target KTP`;
-
-        if (donutChart) {
-          donutChart.data.datasets[0].data = targetKtp > 0
-            ? [suaraTercapai, sisaTargetSuara]
-            : [totalSuara, totalSuara > 0 ? 0 : 100];
-          donutChart.update();
-        }
-
-        updateGrafikBatang();
-        updateTopDesaLeaderboard();
+        renderSemuaKomponen();
 
         statusEl.textContent = '🟢 Live • Terhubung';
         document.getElementById('lastUpdateText').textContent =
@@ -864,12 +771,9 @@
       }
     }
 
-    filterKecEl.addEventListener('change', () => {
-      updateGrafikBatang();
-      updateTopDesaLeaderboard();
-    });
+    filterKecEl.addEventListener('change', renderSemuaKomponen);
 
-    initCharts();
+    initTrendChart();
     await muatDashboardLive();
 
     supabase
