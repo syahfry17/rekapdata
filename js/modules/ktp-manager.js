@@ -123,6 +123,21 @@ export async function render(container, profil) {
         margin-bottom: 14px;
         box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
       }
+      .admin-rekap-top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .admin-rekap-card-body {
+        display: none;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #e2e8f0;
+      }
+      .admin-rekap-card-body.open {
+        display: block;
+      }
       .admin-search-wrap {
         position: relative;
         margin-bottom: 10px;
@@ -543,16 +558,21 @@ export async function render(container, profil) {
     ` : ''}
 
     ${canSeeUploader ? `
-      <div class="admin-rekap-card">
-        <div class="pengepul-summary-head">
-          <div class="pengepul-summary-title">📋 Nama Pengepul & Jumlah Target KTP</div>
-          <div class="pengepul-summary-sub" id="infoJumlahDesaPengepul">Ketuk baris untuk filter • Atur target tiap pengepul</div>
+      <div class="admin-rekap-card" id="cardTargetPengepulUtama">
+        <div class="admin-rekap-top-bar">
+          <div>
+            <div class="pengepul-summary-title">📋 Nama Pengepul & Jumlah Target KTP</div>
+            <div class="pengepul-summary-sub" id="infoJumlahDesaPengepul" style="margin-top:3px;">Ketuk baris untuk filter • Atur target tiap pengepul</div>
+          </div>
+          <button type="button" class="btn-rincian-ktp" id="btnToggleCardTargetUtama">Rincian ▾</button>
         </div>
-        <div class="admin-search-wrap">
-          <input type="text" id="cariDesaPengepul" class="admin-search-input" placeholder="🔍 Cari nama desa atau nama pengepul..." autocomplete="off" />
-          <button type="button" id="clearCariDesaPengepul" class="admin-search-clear" title="Hapus pencarian">×</button>
+        <div class="admin-rekap-card-body" id="bodyCardTargetUtama">
+          <div class="admin-search-wrap">
+            <input type="text" id="cariDesaPengepul" class="admin-search-input" placeholder="🔍 Cari nama desa atau nama pengepul..." autocomplete="off" />
+            <button type="button" id="clearCariDesaPengepul" class="admin-search-clear" title="Hapus pencarian">×</button>
+          </div>
+          <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
         </div>
-        <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
       </div>
     ` : ''}
 
@@ -703,7 +723,8 @@ export async function render(container, profil) {
     msgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  // Menyimpan ID desa & kategori TPS yang sedang dibuka rinciannya
+  // Menyimpan status buka/tutup kartu utama, desa & kategori TPS
+  let isCardTargetUtamaOpen = false;
   const openedAdminDesaIds = new Set();
   const openedDesaKtpIds = new Set();
   const openedTpsKtpIds = new Set();
@@ -722,6 +743,25 @@ export async function render(container, profil) {
   const rekapPerAdminListEl = document.getElementById('rekapPerAdminList');
   const cariDesaPengepulEl = document.getElementById('cariDesaPengepul');
   const clearCariDesaPengepulEl = document.getElementById('clearCariDesaPengepul');
+  const btnToggleCardTargetUtama = document.getElementById('btnToggleCardTargetUtama');
+  const bodyCardTargetUtama = document.getElementById('bodyCardTargetUtama');
+
+  function setStatusCardTargetUtama(buka) {
+    isCardTargetUtamaOpen = Boolean(buka);
+    if (bodyCardTargetUtama) {
+      bodyCardTargetUtama.classList.toggle('open', isCardTargetUtamaOpen);
+    }
+    if (btnToggleCardTargetUtama) {
+      btnToggleCardTargetUtama.classList.toggle('active', isCardTargetUtamaOpen);
+      btnToggleCardTargetUtama.textContent = isCardTargetUtamaOpen ? 'Tutup Rincian ▴' : 'Rincian ▾';
+    }
+  }
+
+  if (btnToggleCardTargetUtama) {
+    btnToggleCardTargetUtama.addEventListener('click', () => {
+      setStatusCardTargetUtama(!isCardTargetUtamaOpen);
+    });
+  }
 
   const modalInput = document.getElementById('modalInputKtp');
   const modalEdit = document.getElementById('modalEditKtp');
@@ -929,7 +969,7 @@ export async function render(container, profil) {
     if (infoSubEl) {
       infoSubEl.textContent = kataCari
         ? `Menampilkan ${grupTersaring.length} dari ${cacheGrupDesaPengepul.length} desa`
-        : `${cacheGrupDesaPengepul.length} desa • Ketuk baris untuk filter`;
+        : `${cacheGrupDesaPengepul.length} desa • ${daftarPengepul.length} pengepul`;
     }
 
     if (grupTersaring.length === 0) {
@@ -1154,6 +1194,7 @@ export async function render(container, profil) {
     }
 
     const pengepulObj = daftarPengepul.find(u => String(u.id) === String(userId));
+    setStatusCardTargetUtama(true);
     if (pengepulObj?.desa_id) {
       openedAdminDesaIds.add(String(pengepulObj.desa_id));
     }
