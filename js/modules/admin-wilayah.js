@@ -209,7 +209,7 @@ export async function render(container, profil) {
           : `<div style="font-size:12px; color:#64748b; margin-top:6px;">Belum ada TPS</div>`;
 
         return `
-            <div style="border:1.5px solid #2563eb; border-radius:12px; padding:13px; margin-top:12px; background:#ffffff; box-shadow:0 0 12px rgba(37, 99, 235, 0.26);">
+          <div style="border:1.5px solid #2563eb; border-radius:12px; padding:13px; margin-top:12px; background:#ffffff; box-shadow:0 0 12px rgba(37, 99, 235, 0.26);">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between;">
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <strong style="font-size:14px; color:#0f172a;">${d.nama_desa}</strong>
@@ -244,7 +244,7 @@ export async function render(container, profil) {
       }).join('');
 
       return `
-        <div style="border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:12px; background:#f8fafc;">
+        <div id="cardKec-${k.id}" style="border:${isOpen ? '1.5px solid #2563eb' : '1px solid #e2e8f0'}; border-radius:12px; padding:14px; margin-bottom:12px; background:${isOpen ? '#ffffff' : '#f8fafc'}; box-shadow:${isOpen ? '0 0 12px rgba(37, 99, 235, 0.26)' : '0 1px 3px rgba(15, 23, 42, 0.04)'}; transition:border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;">
           <div style="font-weight:800; font-size:14px; color:#0f172a;">📍 ${k.nama_kecamatan.toUpperCase()} (${daftarDesa.length} DESA)</div>
           <div style="font-size:12px; color:#64748b; margin-top:2px;">${totalTpsKec} TPS terdaftar</div>
 
@@ -265,15 +265,23 @@ export async function render(container, profil) {
       `;
     }).join('');
 
-    // Toggle Rincian Kecamatan
+    // Toggle Rincian Kecamatan + Glow aktif saat terbuka
     listEl.querySelectorAll('.btn-toggle-rincian').forEach(btn => {
       btn.addEventListener('click', () => {
         const kecId = String(btn.dataset.kecId);
         const box = listEl.querySelector(`#rincianKec-${kecId}`);
+        const cardKec = listEl.querySelector(`#cardKec-${kecId}`);
         if (!box) return;
         const akanBuka = box.style.display === 'none';
         box.style.display = akanBuka ? 'block' : 'none';
         btn.textContent = akanBuka ? 'Tutup Rincian ▴' : 'Rincian ▾';
+
+        if (cardKec) {
+          cardKec.style.border = akanBuka ? '1.5px solid #2563eb' : '1px solid #e2e8f0';
+          cardKec.style.background = akanBuka ? '#ffffff' : '#f8fafc';
+          cardKec.style.boxShadow = akanBuka ? '0 0 12px rgba(37, 99, 235, 0.26)' : '0 1px 3px rgba(15, 23, 42, 0.04)';
+        }
+
         if (akanBuka) openKecIds.add(kecId);
         else openKecIds.delete(kecId);
       });
