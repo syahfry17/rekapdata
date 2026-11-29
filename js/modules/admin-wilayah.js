@@ -2,8 +2,117 @@ import { supabase } from '../config.js';
 
 export async function render(container, profil) {
   const isSuperAdmin = profil?.role === 'super_admin';
+  const canManageTps = isSuperAdmin || profil?.role === 'admin_desa';
 
   container.innerHTML = `
+    <style>
+      .tps-chip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 10px;
+        margin-right: 5px;
+        margin-top: 5px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid #bfdbfe;
+        background: #eff6ff;
+        color: #1e3a8a;
+        cursor: pointer;
+        transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+      }
+      .tps-chip-btn:active {
+        transform: scale(0.96);
+      }
+      .tps-chip-btn.has-suara {
+        background: #ecfdf5;
+        border-color: #6ee7b7;
+        color: #065f46;
+      }
+      .tps-chip-sub {
+        font-size: 10px;
+        font-weight: 800;
+        opacity: 0.85;
+      }
+
+      .tps-detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .tps-stat-card {
+        background: #f8fafc;
+        border: 1px solid #dbeafe;
+        border-radius: 10px;
+        padding: 10px;
+      }
+      .tps-stat-card.green {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+      }
+      .tps-stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+      }
+      .tps-stat-value {
+        font-size: 18px;
+        font-weight: 800;
+        color: #1e3a8a;
+        margin-top: 2px;
+      }
+      .tps-stat-card.green .tps-stat-value {
+        color: #065f46;
+      }
+
+      .tps-section-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+      }
+      .tps-section-title {
+        font-size: 11px;
+        font-weight: 800;
+        color: #334155;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-bottom: 6px;
+      }
+      .tps-saksi-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        background: #ffffff;
+        border: 1px solid #dbeafe;
+        border-radius: 8px;
+        margin-top: 5px;
+        font-size: 12px;
+      }
+      .tps-saksi-row:first-child {
+        margin-top: 0;
+      }
+      .btn-view-c1-wilayah {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 8px;
+        padding: 6px 11px;
+        background: #ecfdf5;
+        border: 1px solid #6ee7b7;
+        color: #065f46;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+
     <div id="wilayahMsg" class="msg"></div>
 
     ${isSuperAdmin ? `
@@ -76,15 +185,44 @@ export async function render(container, profil) {
       </div>
     ` : ''}
 
+    <!-- MODAL KARTU KONTROL DETAIL TPS (OPSI 1) -->
+    <div id="boxDetailTps" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:60; background:rgba(15, 23, 42, 0.58); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
+      <div class="card wilayah-modal-box" style="width:100%; max-width:450px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.3);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:12px;">
+          <div>
+            <h2 id="detailTpsTitle" style="margin:0; font-size:17px;">🗳️ Detail TPS</h2>
+            <div id="detailTpsSubtitle" style="font-size:12px; color:#64748b; margin-top:2px;"></div>
+          </div>
+          <button type="button" id="btnCloseDetailTps" class="btn-mini" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
+        </div>
+
+        <div id="detailTpsBody">Memuat detail TPS...</div>
+      </div>
+    </div>
+
     <div class="card">
-      <h2>Daftar Wilayah (Kecamatan &amp; Desa)</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+        <h2 style="margin:0;">Daftar Wilayah (Kecamatan &amp; Desa)</h2>
+        <span style="font-size:11px; color:#64748b; font-weight:600;">Ketuk nomor TPS untuk detail</span>
+      </div>
       <div id="listWilayah">Memuat data wilayah...</div>
     </div>
   `;
 
   const msgEl = container.querySelector('#wilayahMsg');
   const listEl = container.querySelector('#listWilayah');
+  const modalDetailTps = container.querySelector('#boxDetailTps');
+  const detailTpsTitle = container.querySelector('#detailTpsTitle');
+  const detailTpsSubtitle = container.querySelector('#detailTpsSubtitle');
+  const detailTpsBody = container.querySelector('#detailTpsBody');
   const openKecIds = new Set();
+
+  let cacheTpsMap = new Map();
+  let cacheDesaMap = new Map();
+  let cacheKecMap = new Map();
+  let cacheSaksiByTps = new Map();
+  let cacheKtpCountByTps = new Map();
+  let cacheSuaraByTps = new Map();
 
   function showMsg(text, ok = true) {
     msgEl.textContent = text;
@@ -102,6 +240,140 @@ export async function render(container, profil) {
       const sedangBuka = el.style.display === 'flex';
       el.style.display = isTarget && !sedangBuka ? 'flex' : 'none';
     });
+  }
+
+  function tutupModalDetailTps() {
+    if (modalDetailTps) modalDetailTps.style.display = 'none';
+  }
+
+  container.querySelector('#btnCloseDetailTps')?.addEventListener('click', tutupModalDetailTps);
+  modalDetailTps?.addEventListener('click', (e) => {
+    if (e.target === modalDetailTps) tutupModalDetailTps();
+  });
+
+  function bukaModalDetailTps(tpsId) {
+    const tpsObj = cacheTpsMap.get(String(tpsId));
+    if (!tpsObj) return;
+
+    const desaObj = cacheDesaMap.get(String(tpsObj.desa_id));
+    const kecObj = desaObj ? cacheKecMap.get(String(desaObj.kecamatan_id)) : null;
+    const saksiList = cacheSaksiByTps.get(String(tpsId)) || [];
+    const jumlahKtp = cacheKtpCountByTps.get(String(tpsId)) || 0;
+    const suaraObj = cacheSuaraByTps.get(String(tpsId)) || null;
+
+    detailTpsTitle.textContent = `🗳️ TPS ${tpsObj.nomor_tps}`;
+    detailTpsSubtitle.textContent = `${desaObj?.nama_desa || 'Desa'}${kecObj ? ' • ' + kecObj.nama_kecamatan : ''}`;
+
+    const saksiHtml = saksiList.length > 0
+      ? saksiList.map(s => `
+          <div class="tps-saksi-row">
+            <div>
+              <div style="font-weight:700; color:#0f172a;">${s.nama_lengkap}</div>
+              <div style="font-size:11px; color:#64748b;">${s.no_hp || s.email || 'Akun Saksi TPS'}</div>
+            </div>
+            <span class="badge ${s.aktif ? '' : 'off'}">${s.aktif ? 'Aktif' : 'Nonaktif'}</span>
+          </div>
+        `).join('')
+      : `<div style="font-size:12px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:8px 10px; border-radius:8px;">⚠️ Belum ada akun Saksi yang ditugaskan di TPS ini.</div>`;
+
+    const suaraHtml = suaraObj
+      ? `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:13px; font-weight:800; color:#065f46;">✅ Suara Sudah Masuk</span>
+          <span class="badge" style="background:#f1f5f9; color:#334155;">${suaraObj.terkunci !== false ? '🔒 Terkunci' : '🔓 Terbuka'}</span>
+        </div>
+        <div style="font-size:12px; color:#334155; margin-top:6px;">
+          Suara Calon: <strong>${Number(suaraObj.suara_calon || 0).toLocaleString('id-ID')}</strong> •
+          Tidak Sah: <strong>${Number(suaraObj.suara_tidak_sah || 0).toLocaleString('id-ID')}</strong>
+        </div>
+        ${suaraObj.catatan ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;">Catatan: ${suaraObj.catatan}</div>` : ''}
+        ${suaraObj.foto_c1_url ? `<a href="${suaraObj.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1-wilayah">🖼️ Lihat Foto C1</a>` : ''}
+      `
+      : `<div style="font-size:12px; color:#64748b;">⏳ Laporan hasil suara C1 dari TPS ini belum masuk.</div>`;
+
+    const kelolaHtml = canManageTps
+      ? `
+        <div class="tps-section-box" style="margin-bottom:0; border-color:#cbd5e1;">
+          <div class="tps-section-title">⚙️ Kelola Nomor TPS</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="text" id="inputEditNomorTps" value="${tpsObj.nomor_tps}" placeholder="Nomor TPS" style="padding:8px 10px; font-size:13px;" />
+            <button type="button" id="btnSimpanEditTps" class="btn-mini" style="background:#1e3a8a; color:#fff; border:none; padding:9px 12px; white-space:nowrap;">Simpan</button>
+          </div>
+          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="font-size:11px; color:#64748b;">Salah buat TPS?</span>
+            <button type="button" id="btnHapusTpsModal" class="btn-mini" style="color:#dc2626; border-color:#fecaca; background:#fef2f2;">🗑️ Hapus TPS ${tpsObj.nomor_tps}</button>
+          </div>
+        </div>
+      `
+      : '';
+
+    detailTpsBody.innerHTML = `
+      <div class="tps-detail-grid">
+        <div class="tps-stat-card">
+          <div class="tps-stat-label">KTP Pendukung</div>
+          <div class="tps-stat-value">${jumlahKtp.toLocaleString('id-ID')}</div>
+        </div>
+        <div class="tps-stat-card ${suaraObj ? 'green' : ''}">
+          <div class="tps-stat-label">Perolehan Suara</div>
+          <div class="tps-stat-value">${suaraObj ? Number(suaraObj.suara_calon || 0).toLocaleString('id-ID') : '-'}</div>
+        </div>
+      </div>
+
+      <div class="tps-section-box">
+        <div class="tps-section-title">👤 Saksi TPS Bertugas (${saksiList.length})</div>
+        ${saksiHtml}
+      </div>
+
+      <div class="tps-section-box">
+        <div class="tps-section-title">📊 Status Laporan Suara (C1)</div>
+        ${suaraHtml}
+      </div>
+
+      ${kelolaHtml}
+    `;
+
+    modalDetailTps.style.display = 'flex';
+
+    if (canManageTps) {
+      detailTpsBody.querySelector('#btnSimpanEditTps')?.addEventListener('click', async () => {
+        const nomorBaru = detailTpsBody.querySelector('#inputEditNomorTps')?.value.trim();
+        if (!nomorBaru) return;
+        const btn = detailTpsBody.querySelector('#btnSimpanEditTps');
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
+        const { error } = await supabase
+          .from('tps')
+          .update({ nomor_tps: nomorBaru })
+          .eq('id', tpsObj.id);
+
+        if (error) {
+          btn.disabled = false;
+          btn.textContent = 'Simpan';
+          return showMsg(`Gagal mengubah nomor TPS: ${error.message}`, false);
+        }
+
+        if (desaObj?.kecamatan_id) openKecIds.add(String(desaObj.kecamatan_id));
+        tutupModalDetailTps();
+        showMsg(`Nomor TPS berhasil diperbarui menjadi TPS ${nomorBaru}.`);
+        await loadWilayah();
+      });
+
+      detailTpsBody.querySelector('#btnHapusTpsModal')?.addEventListener('click', async () => {
+        const peringatanData = (jumlahKtp > 0 || suaraObj)
+          ? `\n\nPERHATIAN: Di TPS ini sudah ada ${jumlahKtp} data KTP${suaraObj ? ' dan laporan suara C1' : ''}.`
+          : '';
+        if (!confirm(`Hapus TPS ${tpsObj.nomor_tps} dari ${desaObj?.nama_desa || 'desa ini'}?${peringatanData}`)) return;
+
+        const { error } = await supabase.from('tps').delete().eq('id', tpsObj.id);
+        if (error) return showMsg(`Gagal menghapus TPS: ${error.message}`, false);
+
+        if (desaObj?.kecamatan_id) openKecIds.add(String(desaObj.kecamatan_id));
+        tutupModalDetailTps();
+        showMsg(`TPS ${tpsObj.nomor_tps} berhasil dihapus.`);
+        await loadWilayah();
+      });
+    }
   }
 
   if (isSuperAdmin) {
@@ -125,6 +397,7 @@ export async function render(container, profil) {
     });
 
     container.querySelectorAll('.wilayah-modal-backdrop').forEach(backdrop => {
+      if (backdrop.id === 'boxDetailTps') return;
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) toggleBox('');
       });
@@ -182,17 +455,26 @@ export async function render(container, profil) {
     let kecQuery = supabase.from('kecamatan').select('id, nama_kecamatan').order('nama_kecamatan', { ascending: true });
     let desaQuery = supabase.from('desa').select('id, nama_desa, kecamatan_id, target_ktp').order('nama_desa', { ascending: true });
     let tpsQuery = supabase.from('tps').select('id, desa_id, nomor_tps').order('nomor_tps', { ascending: true });
+    let saksiQuery = supabase.from('users_tim').select('id, nama_lengkap, no_hp, email, tps_id, aktif').eq('role', 'saksi').not('tps_id', 'is', null);
+    let ktpQuery = supabase.from('data_ktp').select('tps_id').not('tps_id', 'is', null).limit(20000);
+    let suaraQuery = supabase.from('suara_tps').select('tps_id, suara_calon, suara_tidak_sah, foto_c1_url, catatan, terkunci');
 
     if (!isSuperAdmin && profil?.desa_id) {
       desaQuery = desaQuery.eq('id', profil.desa_id);
       tpsQuery = tpsQuery.eq('desa_id', profil.desa_id);
+      saksiQuery = saksiQuery.eq('desa_id', profil.desa_id);
+      ktpQuery = ktpQuery.eq('desa_id', profil.desa_id);
+      suaraQuery = suaraQuery.eq('desa_id', profil.desa_id);
     }
 
     const [
       { data: kecList, error: errKec },
       { data: desaList, error: errDesa },
-      { data: tpsList, error: errTps }
-    ] = await Promise.all([kecQuery, desaQuery, tpsQuery]);
+      { data: tpsList, error: errTps },
+      { data: saksiList },
+      { data: ktpList },
+      { data: suaraList }
+    ] = await Promise.all([kecQuery, desaQuery, tpsQuery, saksiQuery, ktpQuery, suaraQuery]);
 
     if (errKec || errDesa || errTps) {
       listEl.innerHTML = `<div class="msg err">Gagal memuat wilayah: ${(errKec || errDesa || errTps).message}</div>`;
@@ -202,6 +484,28 @@ export async function render(container, profil) {
     const kecs = kecList || [];
     const desas = desaList || [];
     const tpss = tpsList || [];
+
+    cacheKecMap = new Map(kecs.map(k => [String(k.id), k]));
+    cacheDesaMap = new Map(desas.map(d => [String(d.id), d]));
+    cacheTpsMap = new Map(tpss.map(t => [String(t.id), t]));
+
+    cacheSaksiByTps = new Map();
+    (saksiList || []).forEach(s => {
+      const key = String(s.tps_id);
+      if (!cacheSaksiByTps.has(key)) cacheSaksiByTps.set(key, []);
+      cacheSaksiByTps.get(key).push(s);
+    });
+
+    cacheKtpCountByTps = new Map();
+    (ktpList || []).forEach(r => {
+      const key = String(r.tps_id);
+      cacheKtpCountByTps.set(key, (cacheKtpCountByTps.get(key) || 0) + 1);
+    });
+
+    cacheSuaraByTps = new Map();
+    (suaraList || []).forEach(sr => {
+      cacheSuaraByTps.set(String(sr.tps_id), sr);
+    });
 
     if (isSuperAdmin) {
       const selKec = container.querySelector('#selectKecDesa');
@@ -243,7 +547,16 @@ export async function render(container, profil) {
       const desaCardsHtml = daftarDesa.map(d => {
         const daftarTps = tpsByDesa.get(d.id) || [];
         const tpsBadges = daftarTps.length > 0
-          ? daftarTps.map(t => `<span class="badge" style="margin-right:4px; margin-top:4px;">TPS ${t.nomor_tps}</span>`).join('')
+          ? daftarTps.map(t => {
+              const punyaSuara = cacheSuaraByTps.has(String(t.id));
+              const jmlKtpTps = cacheKtpCountByTps.get(String(t.id)) || 0;
+              return `
+                <button type="button" class="tps-chip-btn ${punyaSuara ? 'has-suara' : ''}" data-open-tps="${t.id}" title="Lihat detail TPS ${t.nomor_tps}">
+                  <span>TPS ${t.nomor_tps}</span>
+                  ${jmlKtpTps > 0 ? `<span class="tps-chip-sub">(${jmlKtpTps})</span>` : ''}
+                </button>
+              `;
+            }).join('')
           : `<div style="font-size:12px; color:#64748b; margin-top:6px;">Belum ada TPS</div>`;
 
         return `
@@ -302,6 +615,13 @@ export async function render(container, profil) {
         </div>
       `;
     }).join('');
+
+    // Ketuk chip TPS 01, TPS 02, dst. -> Buka Kartu Kontrol TPS Lengkap
+    listEl.querySelectorAll('[data-open-tps]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        bukaModalDetailTps(btn.dataset.openTps);
+      });
+    });
 
     // Toggle Rincian Kecamatan + Glow aktif saat terbuka
     listEl.querySelectorAll('.btn-toggle-rincian').forEach(btn => {
