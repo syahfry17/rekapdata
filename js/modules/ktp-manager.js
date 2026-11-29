@@ -35,8 +35,8 @@ export async function render(container, profil) {
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
       }
       .ktp-desa-group.expanded {
-        border-color: #60a5fa;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+        border: 1.5px solid #2563eb;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.26);
       }
       .ktp-desa-head {
         display: flex;
@@ -95,8 +95,8 @@ export async function render(container, profil) {
       }
       .ktp-tps-group.expanded {
         background: #ffffff;
-        border-color: #93c5fd;
-        box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+        border: 1.5px solid #2563eb;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.24);
       }
       .ktp-tps-head {
         display: flex;
