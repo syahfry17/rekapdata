@@ -1,5 +1,57 @@
 import { supabase } from '../config.js';
 
+const GDRIVE_UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbyRDBzLTlR8GVCsBjFCt7ZzkNhL79Q6MMvY6RYLw7dmoVxLHToUnPIH3zlp6ssGdC3R/exec';
+
+async function kompresDanUploadKeDrive(file, jenis, namaFile) {
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1400;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        resolve(dataUrl.split(',')[1]);
+      };
+      img.onerror = () => reject(new Error('File gambar tidak dapat dibaca.'));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file dari HP.'));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch(GDRIVE_UPLOAD_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      base64,
+      mimeType: 'image/jpeg',
+      fileName: namaFile,
+      jenis
+    })
+  });
+
+  const json = await res.json();
+  if (!json.ok || !json.url) {
+    throw new Error(json.error || 'Gagal mengunggah foto ke Google Drive.');
+  }
+  return json.url;
+}
+
 export async function render(container, profil) {
   const isSuper = profil.role === 'super_admin';
   const isAdminDesa = profil.role === 'admin_desa';
@@ -450,6 +502,24 @@ export async function render(container, profil) {
         font-weight: 600;
       }
 
+      .btn-view-foto {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 6px;
+        padding: 5px 10px;
+        background: #ecfdf5;
+        border: 1px solid #6ee7b7;
+        color: #065f46;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .btn-view-foto:active {
+        transform: scale(0.98);
+      }
+
       /* Gaya Modal Pop-up KTP */
       .modal-ktp-bg {
         position: fixed;
@@ -639,6 +709,11 @@ export async function render(container, profil) {
             <input type="text" id="ktpAlamat" placeholder="Contoh: Dusun II RT 03" />
           </div>
 
+          <div class="form-group">
+            <label>Foto KTP (Opsional — Otomatis Dikompres)</label>
+            <input type="file" id="ktpFoto" accept="image/*" />
+          </div>
+
           <button type="button" class="ktp-btn-cancel" id="batalModalInputKtp">Batal</button>
           <button type="submit" class="btn-primary" id="btnSimpanKtp">Simpan Data KTP</button>
         </form>
@@ -654,6 +729,7 @@ export async function render(container, profil) {
         </div>
         <form id="formEditKtp">
           <input type="hidden" id="editKtpId" />
+          <input type="hidden" id="editKtpFotoLama" />
 
           <div class="form-group">
             <label>NIK (Terkunci Anti-Ganda)</label>
@@ -681,6 +757,12 @@ export async function render(container, profil) {
           <div class="form-group">
             <label>Alamat / Dusun / RT-RW</label>
             <input type="text" id="editKtpAlamat" placeholder="Contoh: Dusun II RT 03" />
+          </div>
+
+          <div class="form-group">
+            <label>Ganti / Tambah Foto KTP (Opsional)</label>
+            <div id="editFotoKtpInfo" style="margin-bottom:6px;"></div>
+            <input type="file" id="editKtpFoto" accept="image/*" />
           </div>
 
           <button type="button" class="ktp-btn-cancel" id="batalModalEditKtp">Batal</button>
@@ -723,7 +805,6 @@ export async function render(container, profil) {
     msgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  // Menyimpan status buka/tutup kartu utama, desa & kategori TPS
   let isCardTargetUtamaOpen = false;
   const openedAdminDesaIds = new Set();
   const openedDesaKtpIds = new Set();
@@ -1211,9 +1292,19 @@ export async function render(container, profil) {
 
   function bukaModalEdit(item) {
     document.getElementById('editKtpId').value = item.id;
+    document.getElementById('editKtpFotoLama').value = item.foto_ktp_url || '';
     document.getElementById('editKtpNik').value = item.nik;
     document.getElementById('editKtpNama').value = item.nama;
     document.getElementById('editKtpAlamat').value = item.alamat || '';
+    document.getElementById('editKtpFoto').value = '';
+
+    const infoFotoEl = document.getElementById('editFotoKtpInfo');
+    if (item.foto_ktp_url) {
+      infoFotoEl.innerHTML = `<a href="${item.foto_ktp_url}" target="_blank" rel="noopener noreferrer" class="btn-view-foto">🪪 Lihat Foto KTP Saat Ini</a>`;
+    } else {
+      infoFotoEl.innerHTML = `<span style="font-size:11px; color:#64748b;">Belum ada foto KTP terlampir</span>`;
+    }
+
     editDesaEl.value = item.desa_id;
     isiDropdownTps(editDesaEl, editTpsEl, item.tps_id || '');
     modalEdit.classList.add('open');
@@ -1235,6 +1326,10 @@ export async function render(container, profil) {
       ? `<div class="uploader-tag">👤 Diinput oleh: ${namaPenginput}${emailPenginput} • ${waktuInput}</div>`
       : '';
 
+    const tombolFotoHtml = item.foto_ktp_url
+      ? `<div><a href="${item.foto_ktp_url}" target="_blank" rel="noopener noreferrer" class="btn-view-foto">🪪 Lihat Foto KTP</a></div>`
+      : '';
+
     return `
       <div class="ktp-warga-item">
         <div style="flex:1;">
@@ -1247,6 +1342,7 @@ export async function render(container, profil) {
             ${item.desa?.nama_desa || '-'}${item.alamat ? ' • ' + item.alamat : ''}
           </div>
           ${infoPenginputHtml}
+          ${tombolFotoHtml}
         </div>
         ${bisaKelola ? `
           <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
@@ -1272,7 +1368,7 @@ export async function render(container, profil) {
 
     let query = supabase
       .from('data_ktp')
-      .select('id, nik, nama, alamat, desa_id, tps_id, pengepul_id, created_at, desa(nama_desa, kecamatan(nama_kecamatan)), tps(nomor_tps), users_tim(nama_lengkap, role, email)', { count: 'exact' })
+      .select('id, nik, nama, alamat, foto_ktp_url, desa_id, tps_id, pengepul_id, created_at, desa(nama_desa, kecamatan(nama_kecamatan)), tps(nomor_tps), users_tim(nama_lengkap, role, email)', { count: 'exact' })
       .order('created_at', { ascending: false })
       .limit(200);
 
@@ -1310,7 +1406,6 @@ export async function render(container, profil) {
       return;
     }
 
-    // Kelompokkan KTP berdasarkan Desa -> lalu pisahkan Belum Ada TPS di atas & Kategori per TPS
     const grupDesaMap = new Map();
     cacheListKtp.forEach((item, idx) => {
       const desaKey = String(item.desa_id || 'lainnya');
@@ -1357,7 +1452,6 @@ export async function render(container, profil) {
       const isDesaOpen = openedDesaKtpIds.has(g.key);
       const subKec = (isSuper && g.namaKec) ? `${g.namaKec} • ` : '';
 
-      // 1. Warga yang belum punya TPS tampil langsung di bagian atas kategori TPS
       const belumAdaTpsHtml = g.belumAdaTps.length > 0
         ? `
           <div class="ktp-unassigned-box">
@@ -1367,7 +1461,6 @@ export async function render(container, profil) {
         `
         : '';
 
-      // 2. Kategori per TPS diurutkan berdasarkan nomor TPS
       const tpsGroupsSorted = Array.from(g.tpsMap.values()).sort((a, b) =>
         String(a.nomorTps).localeCompare(String(b.nomorTps))
       );
@@ -1408,7 +1501,6 @@ export async function render(container, profil) {
       `;
     }).join('');
 
-    // Toggle Rincian Desa
     listEl.querySelectorAll('[data-toggle-ktp-desa]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = String(btn.dataset.toggleKtpDesa);
@@ -1427,7 +1519,6 @@ export async function render(container, profil) {
       });
     });
 
-    // Toggle Rincian per TPS di dalam Desa
     listEl.querySelectorAll('[data-toggle-ktp-tps]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = String(btn.dataset.toggleKtpTps);
@@ -1469,32 +1560,43 @@ export async function render(container, profil) {
     e.preventDefault();
     const btn = document.getElementById('btnUpdateKtp');
     const id = parseInt(document.getElementById('editKtpId').value, 10);
+    const nik = document.getElementById('editKtpNik').value.trim();
     const nama = document.getElementById('editKtpNama').value.trim().toUpperCase();
     const desa_id = isSuper ? parseInt(editDesaEl.value, 10) : profil.desa_id;
     const tpsVal = editTpsEl.value;
     const tps_id = tpsVal ? parseInt(tpsVal, 10) : null;
     const alamat = document.getElementById('editKtpAlamat').value.trim();
+    const fileFotoBaru = document.getElementById('editKtpFoto').files?.[0];
+    let foto_ktp_url = document.getElementById('editKtpFotoLama').value || null;
 
     btn.disabled = true;
-    btn.textContent = 'Menyimpan perubahan...';
 
-    const { error } = await supabase
-      .from('data_ktp')
-      .update({ nama, desa_id, tps_id, alamat })
-      .eq('id', id);
+    try {
+      if (fileFotoBaru) {
+        btn.textContent = 'Mengunggah foto KTP...';
+        const namaFile = `KTP_${nik}_${nama.replace(/[^A-Z0-9]/g, '_')}.jpg`;
+        foto_ktp_url = await kompresDanUploadKeDrive(fileFotoBaru, 'ktp', namaFile);
+      }
 
-    btn.disabled = false;
-    btn.textContent = 'Simpan Perubahan';
+      btn.textContent = 'Menyimpan perubahan...';
+      const { error } = await supabase
+        .from('data_ktp')
+        .update({ nama, desa_id, tps_id, alamat, foto_ktp_url })
+        .eq('id', id);
 
-    if (error) {
-      return showMsg(`Gagal memperbarui data: ${error.message}`, true);
+      if (error) throw new Error(error.message);
+
+      openedDesaKtpIds.add(String(desa_id));
+      if (tps_id) openedTpsKtpIds.add(`${desa_id}-tps-${tps_id}`);
+      tutupModalEdit();
+      showMsg(`Data KTP ${nama} berhasil diperbarui.`);
+      await muatKtp();
+    } catch (err) {
+      showMsg(`Gagal memperbarui data: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Perubahan';
     }
-
-    openedDesaKtpIds.add(String(desa_id));
-    if (tps_id) openedTpsKtpIds.add(`${desa_id}-tps-${tps_id}`);
-    tutupModalEdit();
-    showMsg(`Data KTP ${nama} berhasil diperbarui.`);
-    await muatKtp();
   });
 
   nikInput.addEventListener('input', () => {
@@ -1510,6 +1612,7 @@ export async function render(container, profil) {
     const tpsVal = tpsEl.value;
     const tps_id = tpsVal ? parseInt(tpsVal, 10) : null;
     const alamat = document.getElementById('ktpAlamat').value.trim();
+    const fileFoto = document.getElementById('ktpFoto').files?.[0];
 
     if (nik.length !== 16) {
       return showMsg('NIK harus pas 16 digit angka.', true);
@@ -1519,35 +1622,48 @@ export async function render(container, profil) {
     }
 
     btn.disabled = true;
-    btn.textContent = 'Memeriksa & menyimpan...';
 
-    const { error } = await supabase.from('data_ktp').insert({
-      nik,
-      nama,
-      desa_id,
-      tps_id,
-      alamat,
-      pengepul_id: profil.id
-    });
-
-    btn.disabled = false;
-    btn.textContent = 'Simpan Data KTP';
-
-    if (error) {
-      if (error.code === '23505') {
-        return showMsg(`DITOLAK: NIK ${nik} sudah terdaftar di sistem (data ganda)!`, true);
+    try {
+      let foto_ktp_url = null;
+      if (fileFoto) {
+        btn.textContent = 'Mengunggah foto KTP...';
+        const namaFile = `KTP_${nik}_${nama.replace(/[^A-Z0-9]/g, '_')}.jpg`;
+        foto_ktp_url = await kompresDanUploadKeDrive(fileFoto, 'ktp', namaFile);
       }
-      return showMsg(`Gagal menyimpan: ${error.message}`, true);
-    }
 
-    nikInput.value = '';
-    document.getElementById('ktpNama').value = '';
-    document.getElementById('ktpAlamat').value = '';
-    openedDesaKtpIds.add(String(desa_id));
-    if (tps_id) openedTpsKtpIds.add(`${desa_id}-tps-${tps_id}`);
-    tutupModalInput();
-    showMsg(`Berhasil menyimpan KTP: ${nama} (${nik})`);
-    await muatKtp();
+      btn.textContent = 'Menyimpan data KTP...';
+      const { error } = await supabase.from('data_ktp').insert({
+        nik,
+        nama,
+        desa_id,
+        tps_id,
+        alamat,
+        foto_ktp_url,
+        pengepul_id: profil.id
+      });
+
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error(`DITOLAK: NIK ${nik} sudah terdaftar di sistem (data ganda)!`);
+        }
+        throw new Error(error.message);
+      }
+
+      nikInput.value = '';
+      document.getElementById('ktpNama').value = '';
+      document.getElementById('ktpAlamat').value = '';
+      document.getElementById('ktpFoto').value = '';
+      openedDesaKtpIds.add(String(desa_id));
+      if (tps_id) openedTpsKtpIds.add(`${desa_id}-tps-${tps_id}`);
+      tutupModalInput();
+      showMsg(`Berhasil menyimpan KTP: ${nama} (${nik})`);
+      await muatKtp();
+    } catch (err) {
+      showMsg(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Data KTP';
+    }
   });
 
   let timerCari;
@@ -1565,7 +1681,7 @@ export async function render(container, profil) {
 
     let query = supabase
       .from('data_ktp')
-      .select('nik, nama, alamat, created_at, desa(nama_desa), tps(nomor_tps), users_tim(nama_lengkap, email)')
+      .select('nik, nama, alamat, foto_ktp_url, created_at, desa(nama_desa), tps(nomor_tps), users_tim(nama_lengkap, email)')
       .order('created_at', { ascending: false })
       .limit(15000);
 
@@ -1587,13 +1703,14 @@ export async function render(container, profil) {
     }
 
     const baris = [
-      ['NIK', 'Nama Lengkap', 'Desa', 'TPS', 'Alamat', 'Diinput Oleh', 'Email Penginput', 'Waktu Input'].join(','),
+      ['NIK', 'Nama Lengkap', 'Desa', 'TPS', 'Alamat', 'Link Foto KTP', 'Diinput Oleh', 'Email Penginput', 'Waktu Input'].join(','),
       ...data.map(r => [
         `"${r.nik}"`,
         `"${(r.nama || '').replace(/"/g, '""')}"`,
         `"${r.desa?.nama_desa || ''}"`,
         `"${r.tps?.nomor_tps || ''}"`,
         `"${(r.alamat || '').replace(/"/g, '""')}"`,
+        `"${r.foto_ktp_url || ''}"`,
         `"${(r.users_tim?.nama_lengkap || '').replace(/"/g, '""')}"`,
         `"${r.users_tim?.email || ''}"`,
         `"${new Date(r.created_at).toLocaleString('id-ID')}"`
