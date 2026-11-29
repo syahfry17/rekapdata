@@ -25,6 +25,63 @@ export async function render(container, profil) {
         transform: scale(0.99);
       }
 
+      /* Ringkasan capaian setoran khusus Pengepul KTP */
+      .pengepul-summary-card {
+        background: #ffffff;
+        border: 1.5px solid #2563eb;
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+      }
+      .pengepul-summary-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .pengepul-summary-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #1e3a8a;
+      }
+      .pengepul-summary-sub {
+        font-size: 11px;
+        color: #64748b;
+        font-weight: 600;
+      }
+      .pengepul-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .pengepul-stat-box {
+        background: #f8fafc;
+        border: 1px solid #dbeafe;
+        border-radius: 10px;
+        padding: 9px 10px;
+      }
+      .pengepul-stat-box.main {
+        background: #eff6ff;
+        border-color: #93c5fd;
+      }
+      .pengepul-stat-label {
+        font-size: 11px;
+        color: #475569;
+        font-weight: 600;
+      }
+      .pengepul-stat-val {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 2px;
+      }
+      .pengepul-stat-box.main .pengepul-stat-val {
+        color: #1e3a8a;
+      }
+
       /* Level 1: Grup Desa */
       .ktp-desa-group {
         background: #ffffff;
@@ -237,6 +294,33 @@ export async function render(container, profil) {
 
     <div id="msgKtp" class="msg"></div>
 
+    ${isPengepul ? `
+      <div class="pengepul-summary-card">
+        <div class="pengepul-summary-head">
+          <div class="pengepul-summary-title">📊 Rekap Setoran KTP Saya</div>
+          <div class="pengepul-summary-sub">${profil.nama_lengkap || 'Pengepul KTP'}</div>
+        </div>
+        <div class="pengepul-stats-grid">
+          <div class="pengepul-stat-box main">
+            <div class="pengepul-stat-label">Total KTP Diinput</div>
+            <div class="pengepul-stat-val" id="statPengepulTotal">0</div>
+          </div>
+          <div class="pengepul-stat-box">
+            <div class="pengepul-stat-label">Input Hari Ini</div>
+            <div class="pengepul-stat-val" id="statPengepulHariIni">0</div>
+          </div>
+          <div class="pengepul-stat-box">
+            <div class="pengepul-stat-label">Sudah Ada TPS</div>
+            <div class="pengepul-stat-val" id="statPengepulAdaTps">0</div>
+          </div>
+          <div class="pengepul-stat-box">
+            <div class="pengepul-stat-label">Belum Ada TPS</div>
+            <div class="pengepul-stat-val" id="statPengepulBelumTps">0</div>
+          </div>
+        </div>
+      </div>
+    ` : ''}
+
     <button type="button" class="btn-open-ktp" id="openModalInputKtp">+ Input Data KTP Pendukung</button>
 
     <div class="card">
@@ -363,6 +447,7 @@ export async function render(container, profil) {
   const openedTpsKtpIds = new Set();
 
   let daftarDesa = [];
+  let daftarUsers = [];
   let cacheListKtp = [];
 
   const desaEl = document.getElementById('ktpDesa');
@@ -450,11 +535,68 @@ export async function render(container, profil) {
     }
 
     const { data: dUsers } = await qUsers;
+    daftarUsers = dUsers || [];
+  }
+
+  async function perbaruiStatistikPengepul() {
+    if (!isPengepul || !profil?.id) return;
+
+    const { data: milikSaya, error } = await supabase
+      .from('data_ktp')
+      .select('tps_id, created_at')
+      .eq('pengepul_id', profil.id);
+
+    if (error || !milikSaya) return;
+
+    const awalHariIni = new Date();
+    awalHariIni.setHours(0, 0, 0, 0);
+
+    const totalSaya = milikSaya.length;
+    const adaTps = milikSaya.filter(r => Boolean(r.tps_id)).length;
+    const belumTps = totalSaya - adaTps;
+    const hariIni = milikSaya.filter(r => r.created_at && new Date(r.created_at) >= awalHariIni).length;
+
+    const elTotal = document.getElementById('statPengepulTotal');
+    const elHariIni = document.getElementById('statPengepulHariIni');
+    const elAda = document.getElementById('statPengepulAdaTps');
+    const elBelum = document.getElementById('statPengepulBelumTps');
+
+    if (elTotal) elTotal.textContent = totalSaya.toLocaleString('id-ID');
+    if (elHariIni) elHariIni.textContent = hariIni.toLocaleString('id-ID');
+    if (elAda) elAda.textContent = adaTps.toLocaleString('id-ID');
+    if (elBelum) elBelum.textContent = belumTps.toLocaleString('id-ID');
+  }
+
+  async function perbaruiDropdownPenginput() {
+    if (!filterPenginputEl) return;
+
+    const selectedLama = filterPenginputEl.value;
+    let qKtpPenginput = supabase
+      .from('data_ktp')
+      .select('pengepul_id');
+
+    if (!isSuper && profil.desa_id) {
+      qKtpPenginput = qKtpPenginput.eq('desa_id', profil.desa_id);
+    } else if (filterDesaEl && filterDesaEl.value) {
+      qKtpPenginput = qKtpPenginput.eq('desa_id', parseInt(filterDesaEl.value, 10));
+    }
+
+    const { data: rowsPenginput } = await qKtpPenginput;
+    const hitunganPerUser = new Map();
+    (rowsPenginput || []).forEach(r => {
+      if (!r.pengepul_id) return;
+      const key = String(r.pengepul_id);
+      hitunganPerUser.set(key, (hitunganPerUser.get(key) || 0) + 1);
+    });
+
     filterPenginputEl.innerHTML = '<option value="">Semua Penginput</option>' +
-      (dUsers || []).map(u => {
+      daftarUsers.map(u => {
+        const jml = hitunganPerUser.get(String(u.id)) || 0;
         const infoEmail = u.email ? ` (${u.email})` : '';
-        return `<option value="${u.id}">${u.nama_lengkap}${infoEmail}</option>`;
+        return `<option value="${u.id}">${u.nama_lengkap}${infoEmail} • ${jml} KTP</option>`;
       }).join('');
+
+    filterPenginputEl.value = selectedLama;
   }
 
   isiDropdownTps(desaEl, tpsEl);
@@ -516,6 +658,11 @@ export async function render(container, profil) {
     const filterPenginput = filterPenginputEl ? filterPenginputEl.value : '';
     const statusTps = filterTpsEl.value;
     const listEl = document.getElementById('listKtp');
+
+    await Promise.all([
+      perbaruiStatistikPengepul(),
+      perbaruiDropdownPenginput()
+    ]);
 
     let query = supabase
       .from('data_ktp')
