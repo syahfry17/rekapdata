@@ -82,7 +82,7 @@ export async function render(container, profil) {
         color: #1e3a8a;
       }
 
-      /* Rekap setoran per penginput / admin untuk Super Admin & Admin Desa */
+      /* Rekap setoran khusus Admin Pengepul KTP */
       .admin-rekap-card {
         background: #ffffff;
         border: 1.5px solid #2563eb;
@@ -375,10 +375,10 @@ export async function render(container, profil) {
     ${canSeeUploader ? `
       <div class="admin-rekap-card">
         <div class="pengepul-summary-head">
-          <div class="pengepul-summary-title">📋 Rekap Input KTP per Admin / Penginput</div>
+          <div class="pengepul-summary-title">📋 Rekap Input KTP per Admin Pengepul</div>
           <div class="pengepul-summary-sub">Ketuk baris untuk memfilter</div>
         </div>
-        <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap penginput...</div>
+        <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
       </div>
     ` : ''}
 
@@ -402,7 +402,7 @@ export async function render(container, profil) {
       ${canSeeUploader ? `
         <div class="form-grid" style="margin-bottom:10px;">
           ${isSuper ? `<select id="filterDesaKtp"><option value="">Semua Desa</option></select>` : ''}
-          <select id="filterPenginputKtp"><option value="">Semua Penginput</option></select>
+          <select id="filterPenginputKtp"><option value="">Semua Pengepul KTP</option></select>
         </div>
       ` : ''}
 
@@ -508,7 +508,7 @@ export async function render(container, profil) {
   const openedTpsKtpIds = new Set();
 
   let daftarDesa = [];
-  let daftarUsers = [];
+  let daftarPengepul = [];
   let cacheListKtp = [];
 
   const desaEl = document.getElementById('ktpDesa');
@@ -589,7 +589,8 @@ export async function render(container, profil) {
   if (canSeeUploader) {
     let qUsers = supabase
       .from('users_tim')
-      .select('id, nama_lengkap, role, email')
+      .select('id, nama_lengkap, role, email, desa_id')
+      .eq('role', 'pengepul')
       .order('nama_lengkap', { ascending: true });
 
     if (isAdminDesa && profil.desa_id) {
@@ -597,7 +598,7 @@ export async function render(container, profil) {
     }
 
     const { data: dUsers } = await qUsers;
-    daftarUsers = dUsers || [];
+    daftarPengepul = dUsers || [];
   }
 
   async function perbaruiStatistikPengepul() {
@@ -656,26 +657,30 @@ export async function render(container, profil) {
       }
     });
 
+    const daftarPengepulTersaring = (isSuper && filterDesaEl && filterDesaEl.value)
+      ? daftarPengepul.filter(u => String(u.desa_id) === String(filterDesaEl.value))
+      : daftarPengepul;
+
     if (filterPenginputEl) {
-      filterPenginputEl.innerHTML = '<option value="">Semua Penginput</option>' +
-        daftarUsers.map(u => {
+      filterPenginputEl.innerHTML = '<option value="">Semua Pengepul KTP</option>' +
+        daftarPengepulTersaring.map(u => {
           const jml = hitunganPerUser.get(String(u.id)) || 0;
           const infoEmail = u.email ? ` (${u.email})` : '';
           return `<option value="${u.id}">${u.nama_lengkap}${infoEmail} • ${jml} KTP</option>`;
         }).join('');
 
-      filterPenginputEl.value = selectedLama;
+      const masihAdaDiOpsi = daftarPengepulTersaring.some(u => String(u.id) === String(selectedLama));
+      filterPenginputEl.value = masihAdaDiOpsi ? selectedLama : '';
     }
 
     if (rekapPerAdminListEl) {
-      const daftarRekap = daftarUsers
+      const daftarRekap = daftarPengepulTersaring
         .map(u => {
           const key = String(u.id);
           return {
             id: key,
             nama: u.nama_lengkap,
             email: u.email || '',
-            role: u.role || '',
             total: hitunganPerUser.get(key) || 0,
             adaTps: tpsTerisiPerUser.get(key) || 0
           };
@@ -683,16 +688,16 @@ export async function render(container, profil) {
         .sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
 
       if (daftarRekap.length === 0) {
-        rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Belum ada akun tim yang terdaftar.</div>`;
+        rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Belum ada akun Pengepul KTP yang terdaftar.</div>`;
       } else {
+        const aktifId = filterPenginputEl ? filterPenginputEl.value : '';
         rekapPerAdminListEl.innerHTML = daftarRekap.map(item => {
-          const isSelected = String(selectedLama) === item.id;
-          const labelRole = item.role ? item.role.replace('_', ' ') : 'tim';
+          const isSelected = String(aktifId) === item.id;
           return `
             <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
               <div>
                 <div class="admin-rekap-name">${item.nama}</div>
-                <div class="admin-rekap-meta">${labelRole}${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+                <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
               </div>
               <div class="admin-rekap-count">${item.total} KTP</div>
             </div>
