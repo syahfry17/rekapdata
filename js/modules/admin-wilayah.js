@@ -111,6 +111,52 @@ export async function render(container, profil) {
         font-weight: 700;
         text-decoration: none;
       }
+      .btn-print-tps {
+        width: 100%;
+        padding: 10px 12px;
+        background: #0f172a;
+        color: #ffffff;
+        border: none;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .btn-print-tps:active {
+        transform: scale(0.99);
+      }
+
+      @media print {
+        body * {
+          visibility: hidden !important;
+        }
+        #boxDetailTps,
+        #boxDetailTps * {
+          visibility: visible !important;
+        }
+        #boxDetailTps {
+          position: fixed !important;
+          inset: 0 !important;
+          background: #ffffff !important;
+          padding: 0 !important;
+          display: block !important;
+        }
+        #boxDetailTps .wilayah-modal-box {
+          box-shadow: none !important;
+          border: 1px solid #cbd5e1 !important;
+          max-width: 100% !important;
+          width: 100% !important;
+          margin: 0 !important;
+        }
+        .no-print-tps {
+          display: none !important;
+        }
+      }
     </style>
 
     <div id="wilayahMsg" class="msg"></div>
@@ -185,7 +231,7 @@ export async function render(container, profil) {
       </div>
     ` : ''}
 
-    <!-- MODAL KARTU KONTROL DETAIL TPS (OPSI 1) -->
+    <!-- MODAL KARTU KONTROL DETAIL TPS (OPSI 1 + CETAK LAPORAN) -->
     <div id="boxDetailTps" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:60; background:rgba(15, 23, 42, 0.58); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
       <div class="card wilayah-modal-box" style="width:100%; max-width:450px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.3);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:12px;">
@@ -193,7 +239,7 @@ export async function render(container, profil) {
             <h2 id="detailTpsTitle" style="margin:0; font-size:17px;">🗳️ Detail TPS</h2>
             <div id="detailTpsSubtitle" style="font-size:12px; color:#64748b; margin-top:2px;"></div>
           </div>
-          <button type="button" id="btnCloseDetailTps" class="btn-mini" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
+          <button type="button" id="btnCloseDetailTps" class="btn-mini no-print-tps" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
         </div>
 
         <div id="detailTpsBody">Memuat detail TPS...</div>
@@ -251,6 +297,150 @@ export async function render(container, profil) {
     if (e.target === modalDetailTps) tutupModalDetailTps();
   });
 
+  function cetakLaporanTps({ tpsObj, desaObj, kecObj, saksiList, jumlahKtp, suaraObj }) {
+    const waktuCetak = new Date().toLocaleString('id-ID', {
+      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    const saksiText = saksiList.length > 0
+      ? saksiList.map(s => `${s.nama_lengkap}${s.no_hp ? ' (' + s.no_hp + ')' : ''}`).join(', ')
+      : 'Belum ada saksi terdaftar';
+
+    const win = window.open('', '_blank', 'width=720,height=900');
+    if (!win) {
+      window.print();
+      return;
+    }
+
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Laporan TPS ${tpsObj.nomor_tps} - ${desaObj?.nama_desa || ''}</title>
+        <style>
+          body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #0f172a;
+            padding: 28px;
+            line-height: 1.5;
+          }
+          .kop {
+            border-bottom: 2px solid #1e3a8a;
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+          }
+          .kop h1 {
+            margin: 0;
+            font-size: 20px;
+            color: #1e3a8a;
+          }
+          .kop p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            color: #475569;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+          }
+          th, td {
+            border: 1px solid #cbd5e1;
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 13px;
+          }
+          th {
+            background: #f1f5f9;
+            width: 38%;
+            color: #334155;
+          }
+          .angka-besar {
+            font-size: 16px;
+            font-weight: 700;
+            color: #065f46;
+          }
+          .footer-ttd {
+            margin-top: 32px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #475569;
+          }
+          .ttd-box {
+            text-align: center;
+            width: 200px;
+          }
+          .ttd-line {
+            margin-top: 56px;
+            border-top: 1px solid #334155;
+            padding-top: 4px;
+            font-weight: 700;
+            color: #0f172a;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h1>REKAPITULASI DATA &amp; SUARA TPS ${tpsObj.nomor_tps}</h1>
+          <p>${desaObj?.nama_desa || '-'} • ${kecObj?.nama_kecamatan || '-'} • Dicetak: ${waktuCetak} WIB</p>
+        </div>
+
+        <table>
+          <tr>
+            <th>Wilayah / Desa</th>
+            <td>${desaObj?.nama_desa || '-'} (${kecObj?.nama_kecamatan || '-'})</td>
+          </tr>
+          <tr>
+            <th>Nomor TPS</th>
+            <td><strong>TPS ${tpsObj.nomor_tps}</strong></td>
+          </tr>
+          <tr>
+            <th>Saksi TPS Bertugas</th>
+            <td>${saksiText}</td>
+          </tr>
+          <tr>
+            <th>Total KTP Pendukung Terdaftar</th>
+            <td><strong>${jumlahKtp.toLocaleString('id-ID')} KTP</strong></td>
+          </tr>
+          <tr>
+            <th>Status Laporan C1</th>
+            <td>${suaraObj ? (suaraObj.terkunci !== false ? 'Sudah Masuk (Terkunci)' : 'Sudah Masuk (Terbuka)') : 'Belum Masuk'}</td>
+          </tr>
+          <tr>
+            <th>Perolehan Suara Calon</th>
+            <td class="angka-besar">${suaraObj ? Number(suaraObj.suara_calon || 0).toLocaleString('id-ID') + ' Suara' : '-'}</td>
+          </tr>
+          <tr>
+            <th>Suara Tidak Sah</th>
+            <td>${suaraObj ? Number(suaraObj.suara_tidak_sah || 0).toLocaleString('id-ID') + ' Suara' : '-'}</td>
+          </tr>
+          <tr>
+            <th>Catatan Saksi</th>
+            <td>${suaraObj?.catatan || '-'}</td>
+          </tr>
+        </table>
+
+        <div class="footer-ttd">
+          <div>Dicetak oleh: <strong>${profil?.nama_lengkap || 'Admin'}</strong></div>
+          <div class="ttd-box">
+            <div>Penanggung Jawab Wilayah</div>
+            <div class="ttd-line">${profil?.nama_lengkap || 'Admin Desa'}</div>
+          </div>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    win.document.close();
+  }
+
   function bukaModalDetailTps(tpsId) {
     const tpsObj = cacheTpsMap.get(String(tpsId));
     if (!tpsObj) return;
@@ -287,13 +477,13 @@ export async function render(container, profil) {
           Tidak Sah: <strong>${Number(suaraObj.suara_tidak_sah || 0).toLocaleString('id-ID')}</strong>
         </div>
         ${suaraObj.catatan ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;">Catatan: ${suaraObj.catatan}</div>` : ''}
-        ${suaraObj.foto_c1_url ? `<a href="${suaraObj.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1-wilayah">🖼️ Lihat Foto C1</a>` : ''}
+        ${suaraObj.foto_c1_url ? `<a href="${suaraObj.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1-wilayah no-print-tps">🖼️ Lihat Foto C1</a>` : ''}
       `
       : `<div style="font-size:12px; color:#64748b;">⏳ Laporan hasil suara C1 dari TPS ini belum masuk.</div>`;
 
     const kelolaHtml = canManageTps
       ? `
-        <div class="tps-section-box" style="margin-bottom:0; border-color:#cbd5e1;">
+        <div class="tps-section-box no-print-tps" style="margin-bottom:0; border-color:#cbd5e1;">
           <div class="tps-section-title">⚙️ Kelola Nomor TPS</div>
           <div style="display:flex; gap:6px; align-items:center;">
             <input type="text" id="inputEditNomorTps" value="${tpsObj.nomor_tps}" placeholder="Nomor TPS" style="padding:8px 10px; font-size:13px;" />
@@ -329,10 +519,18 @@ export async function render(container, profil) {
         ${suaraHtml}
       </div>
 
+      <button type="button" id="btnPrintDetailTps" class="btn-print-tps no-print-tps">
+        🖨️ Cetak / Simpan PDF Laporan TPS ${tpsObj.nomor_tps}
+      </button>
+
       ${kelolaHtml}
     `;
 
     modalDetailTps.style.display = 'flex';
+
+    detailTpsBody.querySelector('#btnPrintDetailTps')?.addEventListener('click', () => {
+      cetakLaporanTps({ tpsObj, desaObj, kecObj, saksiList, jumlahKtp, suaraObj });
+    });
 
     if (canManageTps) {
       detailTpsBody.querySelector('#btnSimpanEditTps')?.addEventListener('click', async () => {
@@ -616,14 +814,12 @@ export async function render(container, profil) {
       `;
     }).join('');
 
-    // Ketuk chip TPS 01, TPS 02, dst. -> Buka Kartu Kontrol TPS Lengkap
     listEl.querySelectorAll('[data-open-tps]').forEach(btn => {
       btn.addEventListener('click', () => {
         bukaModalDetailTps(btn.dataset.openTps);
       });
     });
 
-    // Toggle Rincian Kecamatan + Glow aktif saat terbuka
     listEl.querySelectorAll('.btn-toggle-rincian').forEach(btn => {
       btn.addEventListener('click', () => {
         const kecId = String(btn.dataset.kecId);
@@ -645,7 +841,6 @@ export async function render(container, profil) {
       });
     });
 
-    // Quick + Desa per Kecamatan
     listEl.querySelectorAll('.btn-quick-desa').forEach(btn => {
       btn.addEventListener('click', () => {
         toggleBox('boxFormDesa');
@@ -655,7 +850,6 @@ export async function render(container, profil) {
       });
     });
 
-    // Quick + TPS per Desa
     listEl.querySelectorAll('.btn-quick-tps').forEach(btn => {
       btn.addEventListener('click', async () => {
         const nomor = prompt(`Masukkan Nomor TPS baru untuk ${btn.dataset.desaNama}:`, '');
@@ -671,7 +865,6 @@ export async function render(container, profil) {
       });
     });
 
-    // Edit Target KTP Desa (Khusus Super Admin)
     if (isSuperAdmin) {
       listEl.querySelectorAll('.btn-edit-target').forEach(btn => {
         btn.addEventListener('click', () => {
