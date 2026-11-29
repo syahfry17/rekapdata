@@ -114,7 +114,7 @@ export async function render(container, profil) {
         color: #1e3a8a;
       }
 
-      /* Rekap setoran khusus Admin Pengepul KTP per Desa */
+      /* Nama Pengepul & Jumlah Target KTP per Desa */
       .admin-rekap-card {
         background: #ffffff;
         border: 1.5px solid #2563eb;
@@ -133,15 +133,25 @@ export async function render(container, profil) {
         border: 1px solid #cbd5e1;
         border-radius: 12px;
         padding: 10px;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+      }
+      .admin-desa-group.expanded {
+        background: #ffffff;
+        border: 1.5px solid #2563eb;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.22);
       }
       .admin-desa-head {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 8px;
-        margin-bottom: 8px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid #e2e8f0;
+        flex-wrap: wrap;
+      }
+      .admin-desa-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
       }
       .admin-desa-title {
         font-size: 12px;
@@ -159,9 +169,15 @@ export async function render(container, profil) {
         border-radius: 999px;
       }
       .admin-desa-rows {
-        display: flex;
+        display: none;
         flex-direction: column;
         gap: 7px;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid #e2e8f0;
+      }
+      .admin-desa-rows.open {
+        display: flex;
       }
       .admin-rekap-row {
         background: #ffffff;
@@ -481,7 +497,7 @@ export async function render(container, profil) {
     ${canSeeUploader ? `
       <div class="admin-rekap-card">
         <div class="pengepul-summary-head">
-          <div class="pengepul-summary-title">📋 Rekap Input & Target Pengepul KTP</div>
+          <div class="pengepul-summary-title">📋 Nama Pengepul & Jumlah Target KTP</div>
           <div class="pengepul-summary-sub">Ketuk baris untuk filter • Atur target tiap pengepul</div>
         </div>
         <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
@@ -636,6 +652,7 @@ export async function render(container, profil) {
   };
 
   // Menyimpan ID desa & kategori TPS yang sedang dibuka rinciannya
+  const openedAdminDesaIds = new Set();
   const openedDesaKtpIds = new Set();
   const openedTpsKtpIds = new Set();
 
@@ -914,17 +931,26 @@ export async function render(container, profil) {
         const aktifId = filterPenginputEl ? filterPenginputEl.value : '';
         rekapPerAdminListEl.innerHTML = grupDesaSorted.map(grp => {
           const rowsSorted = grp.rows.sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+          const hasSelectedChild = rowsSorted.some(r => String(aktifId) === r.id);
+          if (hasSelectedChild) openedAdminDesaIds.add(grp.desaKey);
+
+          const isDesaOpen = openedAdminDesaIds.has(grp.desaKey);
           const badgeDesa = grp.totalTargetDesa > 0
             ? `${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
             : `${grp.totalKtpDesa} KTP`;
 
           return `
-            <div class="admin-desa-group">
+            <div class="admin-desa-group ${isDesaOpen ? 'expanded' : ''}" id="adminDesaCard-${grp.desaKey}">
               <div class="admin-desa-head">
-                <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
-                <div class="admin-desa-total">${badgeDesa}</div>
+                <div class="admin-desa-title-wrap">
+                  <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
+                  <div class="admin-desa-total">${badgeDesa}</div>
+                </div>
+                <button type="button" class="btn-rincian-ktp ${isDesaOpen ? 'active' : ''}" data-toggle-admin-desa="${grp.desaKey}">
+                  ${isDesaOpen ? 'Tutup Rincian ▴' : 'Rincian ▾'}
+                </button>
               </div>
-              <div class="admin-desa-rows">
+              <div class="admin-desa-rows ${isDesaOpen ? 'open' : ''}" id="adminDesaBody-${grp.desaKey}">
                 ${rowsSorted.map(item => {
                   const isSelected = String(aktifId) === item.id;
                   const punyaTarget = item.target > 0;
@@ -958,6 +984,24 @@ export async function render(container, profil) {
             </div>
           `;
         }).join('');
+
+        rekapPerAdminListEl.querySelectorAll('[data-toggle-admin-desa]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = String(btn.dataset.toggleAdminDesa);
+            const bodyEl = document.getElementById(`adminDesaBody-${key}`);
+            const cardEl = document.getElementById(`adminDesaCard-${key}`);
+            if (!bodyEl) return;
+
+            const akanBuka = !bodyEl.classList.contains('open');
+            bodyEl.classList.toggle('open', akanBuka);
+            if (cardEl) cardEl.classList.toggle('expanded', akanBuka);
+            btn.classList.toggle('active', akanBuka);
+            btn.textContent = akanBuka ? 'Tutup Rincian ▴' : 'Rincian ▾';
+
+            if (akanBuka) openedAdminDesaIds.add(key);
+            else openedAdminDesaIds.delete(key);
+          });
+        });
 
         rekapPerAdminListEl.querySelectorAll('[data-open-target]').forEach(btn => {
           btn.addEventListener('click', (e) => {
@@ -998,6 +1042,11 @@ export async function render(container, profil) {
 
     if (error) {
       return showMsg(`Gagal menyimpan target: ${error.message}`, true);
+    }
+
+    const pengepulObj = daftarPengepul.find(u => String(u.id) === String(userId));
+    if (pengepulObj?.desa_id) {
+      openedAdminDesaIds.add(String(pengepulObj.desa_id));
     }
 
     tutupModalTarget();
