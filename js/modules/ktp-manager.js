@@ -25,6 +25,22 @@ export async function render(container, profil) {
         transform: scale(0.99);
       }
 
+      /* Progress bar target KTP */
+      .ktp-progress-wrap {
+        width: 100%;
+        height: 8px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .ktp-progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #2563eb, #10b981);
+        border-radius: 999px;
+        transition: width 0.3s ease;
+      }
+
       /* Ringkasan capaian setoran khusus Pengepul KTP */
       .pengepul-summary-card {
         background: #ffffff;
@@ -51,6 +67,22 @@ export async function render(container, profil) {
         font-size: 11px;
         color: #64748b;
         font-weight: 600;
+      }
+      .pengepul-target-banner {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .pengepul-target-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1e3a8a;
       }
       .pengepul-stats-grid {
         display: grid;
@@ -132,20 +164,22 @@ export async function render(container, profil) {
         gap: 7px;
       }
       .admin-rekap-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
         background: #ffffff;
         border: 1px solid #cbd5e1;
         border-radius: 10px;
-        padding: 8px 10px;
+        padding: 9px 10px;
         cursor: pointer;
         transition: border-color 0.2s ease, background-color 0.2s ease;
       }
       .admin-rekap-row.selected {
         background: #eff6ff;
         border-color: #2563eb;
+      }
+      .admin-rekap-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
       }
       .admin-rekap-name {
         font-size: 13px;
@@ -155,17 +189,40 @@ export async function render(container, profil) {
       .admin-rekap-meta {
         font-size: 11px;
         color: #64748b;
-        margin-top: 1px;
+        margin-top: 2px;
         word-break: break-all;
+      }
+      .admin-rekap-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 5px;
+        flex-shrink: 0;
       }
       .admin-rekap-count {
         background: #1e3a8a;
         color: #ffffff;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 800;
         padding: 4px 9px;
         border-radius: 999px;
-        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .admin-rekap-count.done {
+        background: #059669;
+      }
+      .btn-set-target {
+        padding: 3px 8px;
+        font-size: 10px;
+        font-weight: 700;
+        border-radius: 6px;
+        border: 1px solid #93c5fd;
+        background: #eff6ff;
+        color: #1e3a8a;
+        cursor: pointer;
+      }
+      .btn-set-target:active {
+        transform: scale(0.97);
       }
 
       /* Level 1: Grup Desa */
@@ -386,6 +443,20 @@ export async function render(container, profil) {
           <div class="pengepul-summary-title">📊 Rekap Setoran KTP Saya</div>
           <div class="pengepul-summary-sub">${profil.nama_lengkap || 'Pengepul KTP'}</div>
         </div>
+
+        <div class="pengepul-target-banner" id="bannerTargetPengepul">
+          <div class="pengepul-target-row">
+            <span id="labelTargetPengepul">🎯 Target KTP: Belum diatur</span>
+            <span id="persenTargetPengepul">0%</span>
+          </div>
+          <div class="ktp-progress-wrap">
+            <div class="ktp-progress-fill" id="barTargetPengepul" style="width:0%;"></div>
+          </div>
+          <div style="font-size:11px; color:#475569; margin-top:5px;" id="sisaTargetPengepul">
+            Menunggu target dari Super Admin
+          </div>
+        </div>
+
         <div class="pengepul-stats-grid">
           <div class="pengepul-stat-box main">
             <div class="pengepul-stat-label">Total KTP Diinput</div>
@@ -410,8 +481,8 @@ export async function render(container, profil) {
     ${canSeeUploader ? `
       <div class="admin-rekap-card">
         <div class="pengepul-summary-head">
-          <div class="pengepul-summary-title">📋 Rekap Input KTP per Admin Pengepul</div>
-          <div class="pengepul-summary-sub">Ketuk baris untuk memfilter</div>
+          <div class="pengepul-summary-title">📋 Rekap Input & Target Pengepul KTP</div>
+          <div class="pengepul-summary-sub">Ketuk baris untuk filter • Atur target tiap pengepul</div>
         </div>
         <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
       </div>
@@ -529,6 +600,32 @@ export async function render(container, profil) {
         </form>
       </div>
     </div>
+
+    <!-- POPUP 3: ATUR TARGET KTP PENGEPUL -->
+    <div class="modal-ktp-bg" id="modalTargetPengepul">
+      <div class="modal-ktp-box">
+        <div class="modal-ktp-head">
+          <h3>🎯 Atur Target Pengepul KTP</h3>
+          <button type="button" class="modal-ktp-close" id="closeModalTarget">×</button>
+        </div>
+        <form id="formTargetPengepul">
+          <input type="hidden" id="targetPengepulId" />
+
+          <div class="form-group">
+            <label>Nama Admin Pengepul KTP</label>
+            <input type="text" id="targetPengepulNama" disabled style="background:#f1f5f9; font-weight:700;" />
+          </div>
+
+          <div class="form-group">
+            <label>Target Jumlah KTP (isi 0 jika tanpa target)</label>
+            <input type="number" id="targetPengepulAngka" inputmode="numeric" min="0" max="100000" placeholder="Contoh: 100" required />
+          </div>
+
+          <button type="button" class="ktp-btn-cancel" id="batalModalTarget">Batal</button>
+          <button type="submit" class="btn-primary" id="btnSimpanTarget">Simpan Target KTP</button>
+        </form>
+      </div>
+    </div>
   `;
 
   const msgEl = document.getElementById('msgKtp');
@@ -555,6 +652,7 @@ export async function render(container, profil) {
 
   const modalInput = document.getElementById('modalInputKtp');
   const modalEdit = document.getElementById('modalEditKtp');
+  const modalTarget = document.getElementById('modalTargetPengepul');
   const editDesaEl = document.getElementById('editKtpDesa');
   const editTpsEl = document.getElementById('editKtpTps');
   const nikInput = document.getElementById('ktpNik');
@@ -581,6 +679,22 @@ export async function render(container, profil) {
   document.getElementById('batalModalEditKtp').addEventListener('click', tutupModalEdit);
   modalEdit.addEventListener('click', (e) => {
     if (e.target === modalEdit) tutupModalEdit();
+  });
+
+  function bukaModalTarget(pengepulObj) {
+    document.getElementById('targetPengepulId').value = pengepulObj.id;
+    document.getElementById('targetPengepulNama').value = `${pengepulObj.nama} (${pengepulObj.namaDesa})`;
+    document.getElementById('targetPengepulAngka').value = pengepulObj.target || 0;
+    modalTarget.classList.add('open');
+    document.getElementById('targetPengepulAngka').focus();
+  }
+  function tutupModalTarget() {
+    modalTarget.classList.remove('open');
+  }
+  document.getElementById('closeModalTarget').addEventListener('click', tutupModalTarget);
+  document.getElementById('batalModalTarget').addEventListener('click', tutupModalTarget);
+  modalTarget.addEventListener('click', (e) => {
+    if (e.target === modalTarget) tutupModalTarget();
   });
 
   function isiDropdownTps(selectDesa, selectTps, selectedTpsId = '') {
@@ -625,10 +739,12 @@ export async function render(container, profil) {
       }).join('');
   }
 
-  if (canSeeUploader) {
+  async function muatDaftarPengepul() {
+    if (!canSeeUploader) return;
+
     let qUsers = supabase
       .from('users_tim')
-      .select('id, nama_lengkap, role, email, desa_id')
+      .select('id, nama_lengkap, role, email, desa_id, target_ktp')
       .eq('role', 'pengepul')
       .order('nama_lengkap', { ascending: true });
 
@@ -640,13 +756,22 @@ export async function render(container, profil) {
     daftarPengepul = dUsers || [];
   }
 
+  await muatDaftarPengepul();
+
   async function perbaruiStatistikPengepul() {
     if (!isPengepul || !profil?.id) return;
 
-    const { data: milikSaya, error } = await supabase
-      .from('data_ktp')
-      .select('tps_id, created_at')
-      .eq('pengepul_id', profil.id);
+    const [{ data: milikSaya, error }, { data: profilTerbaru }] = await Promise.all([
+      supabase
+        .from('data_ktp')
+        .select('tps_id, created_at')
+        .eq('pengepul_id', profil.id),
+      supabase
+        .from('users_tim')
+        .select('target_ktp')
+        .eq('id', profil.id)
+        .maybeSingle()
+    ]);
 
     if (error || !milikSaya) return;
 
@@ -657,16 +782,44 @@ export async function render(container, profil) {
     const adaTps = milikSaya.filter(r => Boolean(r.tps_id)).length;
     const belumTps = totalSaya - adaTps;
     const hariIni = milikSaya.filter(r => r.created_at && new Date(r.created_at) >= awalHariIni).length;
+    const targetSaya = Number(profilTerbaru?.target_ktp ?? profil.target_ktp ?? 0);
 
     const elTotal = document.getElementById('statPengepulTotal');
     const elHariIni = document.getElementById('statPengepulHariIni');
     const elAda = document.getElementById('statPengepulAdaTps');
     const elBelum = document.getElementById('statPengepulBelumTps');
 
-    if (elTotal) elTotal.textContent = totalSaya.toLocaleString('id-ID');
+    if (elTotal) {
+      elTotal.textContent = targetSaya > 0
+        ? `${totalSaya.toLocaleString('id-ID')} / ${targetSaya.toLocaleString('id-ID')}`
+        : totalSaya.toLocaleString('id-ID');
+    }
     if (elHariIni) elHariIni.textContent = hariIni.toLocaleString('id-ID');
     if (elAda) elAda.textContent = adaTps.toLocaleString('id-ID');
     if (elBelum) elBelum.textContent = belumTps.toLocaleString('id-ID');
+
+    const elLabelTarget = document.getElementById('labelTargetPengepul');
+    const elPersenTarget = document.getElementById('persenTargetPengepul');
+    const elBarTarget = document.getElementById('barTargetPengepul');
+    const elSisaTarget = document.getElementById('sisaTargetPengepul');
+
+    if (targetSaya > 0) {
+      const persen = Math.min(100, Math.round((totalSaya / targetSaya) * 100));
+      const sisa = Math.max(0, targetSaya - totalSaya);
+      if (elLabelTarget) elLabelTarget.textContent = `🎯 Target: ${targetSaya.toLocaleString('id-ID')} KTP`;
+      if (elPersenTarget) elPersenTarget.textContent = `${persen}%`;
+      if (elBarTarget) elBarTarget.style.width = `${persen}%`;
+      if (elSisaTarget) {
+        elSisaTarget.textContent = sisa === 0
+          ? '✅ Target KTP sudah tercapai!'
+          : `Kurang ${sisa.toLocaleString('id-ID')} KTP lagi untuk mencapai target`;
+      }
+    } else {
+      if (elLabelTarget) elLabelTarget.textContent = '🎯 Target KTP: Belum diatur';
+      if (elPersenTarget) elPersenTarget.textContent = '-';
+      if (elBarTarget) elBarTarget.style.width = '0%';
+      if (elSisaTarget) elSisaTarget.textContent = 'Belum ada angka target dari Super Admin';
+    }
   }
 
   async function perbaruiRekapDanFilterPenginput() {
@@ -704,10 +857,11 @@ export async function render(container, profil) {
       filterPenginputEl.innerHTML = '<option value="">Semua Pengepul KTP</option>' +
         daftarPengepulTersaring.map(u => {
           const jml = hitunganPerUser.get(String(u.id)) || 0;
+          const target = Number(u.target_ktp || 0);
           const namaDesa = namaDesaById.get(String(u.desa_id)) || '';
           const infoDesa = namaDesa ? ` [${namaDesa}]` : '';
-          const infoEmail = u.email ? ` (${u.email})` : '';
-          return `<option value="${u.id}">${u.nama_lengkap}${infoDesa}${infoEmail} • ${jml} KTP</option>`;
+          const infoTarget = target > 0 ? `${jml}/${target} KTP` : `${jml} KTP`;
+          return `<option value="${u.id}">${u.nama_lengkap}${infoDesa} • ${infoTarget}</option>`;
         }).join('');
 
       const masihAdaDiOpsi = daftarPengepulTersaring.some(u => String(u.id) === String(selectedLama));
@@ -715,18 +869,22 @@ export async function render(container, profil) {
     }
 
     if (rekapPerAdminListEl) {
+      const rekapById = new Map();
       const daftarRekap = daftarPengepulTersaring.map(u => {
         const key = String(u.id);
         const desaKey = String(u.desa_id || 'tanpa-desa');
-        return {
+        const obj = {
           id: key,
           desaKey,
           namaDesa: namaDesaById.get(desaKey) || 'Desa Lainnya',
           nama: u.nama_lengkap,
           email: u.email || '',
+          target: Number(u.target_ktp || 0),
           total: hitunganPerUser.get(key) || 0,
           adaTps: tpsTerisiPerUser.get(key) || 0
         };
+        rekapById.set(key, obj);
+        return obj;
       });
 
       if (daftarRekap.length === 0) {
@@ -739,11 +897,13 @@ export async function render(container, profil) {
               desaKey: item.desaKey,
               namaDesa: item.namaDesa,
               totalKtpDesa: 0,
+              totalTargetDesa: 0,
               rows: []
             });
           }
           const grp = grupPerDesaMap.get(item.desaKey);
           grp.totalKtpDesa += item.total;
+          grp.totalTargetDesa += item.target;
           grp.rows.push(item);
         });
 
@@ -754,22 +914,43 @@ export async function render(container, profil) {
         const aktifId = filterPenginputEl ? filterPenginputEl.value : '';
         rekapPerAdminListEl.innerHTML = grupDesaSorted.map(grp => {
           const rowsSorted = grp.rows.sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+          const badgeDesa = grp.totalTargetDesa > 0
+            ? `${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
+            : `${grp.totalKtpDesa} KTP`;
+
           return `
             <div class="admin-desa-group">
               <div class="admin-desa-head">
                 <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
-                <div class="admin-desa-total">${grp.totalKtpDesa} KTP</div>
+                <div class="admin-desa-total">${badgeDesa}</div>
               </div>
               <div class="admin-desa-rows">
                 ${rowsSorted.map(item => {
                   const isSelected = String(aktifId) === item.id;
+                  const punyaTarget = item.target > 0;
+                  const persen = punyaTarget ? Math.min(100, Math.round((item.total / item.target) * 100)) : 0;
+                  const tercapai = punyaTarget && item.total >= item.target;
+                  const labelCapaian = punyaTarget
+                    ? `${item.total} / ${item.target} KTP (${persen}%)`
+                    : `${item.total} KTP`;
+
                   return `
                     <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
-                      <div>
-                        <div class="admin-rekap-name">${item.nama}</div>
-                        <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+                      <div class="admin-rekap-top">
+                        <div style="flex:1;">
+                          <div class="admin-rekap-name">${item.nama}</div>
+                          <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+                        </div>
+                        <div class="admin-rekap-actions">
+                          <div class="admin-rekap-count ${tercapai ? 'done' : ''}">${labelCapaian}</div>
+                          <button type="button" class="btn-set-target" data-open-target="${item.id}">🎯 Atur Target</button>
+                        </div>
                       </div>
-                      <div class="admin-rekap-count">${item.total} KTP</div>
+                      ${punyaTarget ? `
+                        <div class="ktp-progress-wrap">
+                          <div class="ktp-progress-fill" style="width:${persen}%;"></div>
+                        </div>
+                      ` : ''}
                     </div>
                   `;
                 }).join('')}
@@ -777,6 +958,14 @@ export async function render(container, profil) {
             </div>
           `;
         }).join('');
+
+        rekapPerAdminListEl.querySelectorAll('[data-open-target]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const obj = rekapById.get(String(btn.dataset.openTarget));
+            if (obj) bukaModalTarget(obj);
+          });
+        });
 
         rekapPerAdminListEl.querySelectorAll('[data-select-penginput]').forEach(row => {
           row.addEventListener('click', async () => {
@@ -789,6 +978,33 @@ export async function render(container, profil) {
       }
     }
   }
+
+  document.getElementById('formTargetPengepul').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSimpanTarget');
+    const userId = document.getElementById('targetPengepulId').value;
+    const angkaTarget = Math.max(0, parseInt(document.getElementById('targetPengepulAngka').value, 10) || 0);
+
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan target...';
+
+    const { error } = await supabase
+      .from('users_tim')
+      .update({ target_ktp: angkaTarget })
+      .eq('id', userId);
+
+    btn.disabled = false;
+    btn.textContent = 'Simpan Target KTP';
+
+    if (error) {
+      return showMsg(`Gagal menyimpan target: ${error.message}`, true);
+    }
+
+    tutupModalTarget();
+    await muatDaftarPengepul();
+    showMsg(`Target KTP berhasil diperbarui menjadi ${angkaTarget.toLocaleString('id-ID')} KTP.`);
+    await muatKtp();
+  });
 
   isiDropdownTps(desaEl, tpsEl);
   desaEl.addEventListener('change', () => isiDropdownTps(desaEl, tpsEl));
