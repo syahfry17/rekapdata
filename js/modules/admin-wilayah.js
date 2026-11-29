@@ -13,51 +13,66 @@ export async function render(container, profil) {
         <button type="button" id="btnToggleTps" class="btn-primary" style="background:#047857;">+ TPS</button>
       </div>
 
-      <div id="boxFormKec" class="card" style="display:none;">
-        <h2>Tambah Kecamatan</h2>
-        <form id="formTambahKec">
-          <div class="form-group">
-            <label>Nama Kecamatan</label>
-            <input type="text" id="inputNamaKec" placeholder="Contoh: Kecamatan Pangkatan" required />
+      <div id="boxFormKec" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:50; background:rgba(15, 23, 42, 0.55); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
+        <div class="card wilayah-modal-box" style="width:100%; max-width:440px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.28);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <h2 style="margin:0;">Tambah Kecamatan</h2>
+            <button type="button" class="btn-mini btn-close-modal" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
           </div>
-          <button type="submit" class="btn-primary">Simpan Kecamatan</button>
-        </form>
+          <form id="formTambahKec">
+            <div class="form-group">
+              <label>Nama Kecamatan</label>
+              <input type="text" id="inputNamaKec" placeholder="Contoh: Kecamatan Pangkatan" required />
+            </div>
+            <button type="submit" class="btn-primary">Simpan Kecamatan</button>
+          </form>
+        </div>
       </div>
 
-      <div id="boxFormDesa" class="card" style="display:none;">
-        <h2>Tambah Desa</h2>
-        <form id="formTambahDesa">
-          <div class="form-group">
-            <label>Pilih Kecamatan</label>
-            <select id="selectKecDesa" required></select>
+      <div id="boxFormDesa" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:50; background:rgba(15, 23, 42, 0.55); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
+        <div class="card wilayah-modal-box" style="width:100%; max-width:460px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.28);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <h2 style="margin:0;">Tambah Desa</h2>
+            <button type="button" class="btn-mini btn-close-modal" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
           </div>
-          <div class="form-grid">
+          <form id="formTambahDesa">
             <div class="form-group">
-              <label>Nama Desa</label>
-              <input type="text" id="inputNamaDesa" placeholder="Contoh: Desa Kampung Padang" required />
+              <label>Pilih Kecamatan</label>
+              <select id="selectKecDesa" required></select>
             </div>
-            <div class="form-group">
-              <label>Target KTP</label>
-              <input type="number" id="inputTargetDesa" min="0" value="0" required />
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Nama Desa</label>
+                <input type="text" id="inputNamaDesa" placeholder="Contoh: Desa Kampung Padang" required />
+              </div>
+              <div class="form-group">
+                <label>Target KTP</label>
+                <input type="number" id="inputTargetDesa" min="0" value="0" required />
+              </div>
             </div>
-          </div>
-          <button type="submit" class="btn-primary">Simpan Desa</button>
-        </form>
+            <button type="submit" class="btn-primary">Simpan Desa</button>
+          </form>
+        </div>
       </div>
 
-      <div id="boxFormTps" class="card" style="display:none;">
-        <h2>Tambah TPS</h2>
-        <form id="formTambahTps">
-          <div class="form-group">
-            <label>Pilih Desa</label>
-            <select id="selectDesaTps" required></select>
+      <div id="boxFormTps" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:50; background:rgba(15, 23, 42, 0.55); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
+        <div class="card wilayah-modal-box" style="width:100%; max-width:440px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.28);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <h2 style="margin:0;">Tambah TPS</h2>
+            <button type="button" class="btn-mini btn-close-modal" aria-label="Tutup" style="padding:5px 9px; font-weight:700;">✕</button>
           </div>
-          <div class="form-group">
-            <label>Nomor TPS</label>
-            <input type="text" id="inputNomorTps" placeholder="Contoh: 001" required />
-          </div>
-          <button type="submit" class="btn-primary" style="background:#047857;">Simpan TPS</button>
-        </form>
+          <form id="formTambahTps">
+            <div class="form-group">
+              <label>Pilih Desa</label>
+              <select id="selectDesaTps" required></select>
+            </div>
+            <div class="form-group">
+              <label>Nomor TPS</label>
+              <input type="text" id="inputNomorTps" placeholder="Contoh: 001" required />
+            </div>
+            <button type="submit" class="btn-primary" style="background:#047857;">Simpan TPS</button>
+          </form>
+        </div>
       </div>
     ` : ''}
 
@@ -83,14 +98,37 @@ export async function render(container, profil) {
     ['boxFormKec', 'boxFormDesa', 'boxFormTps'].forEach(id => {
       const el = container.querySelector(`#${id}`);
       if (!el) return;
-      el.style.display = id === targetId && el.style.display === 'none' ? 'block' : 'none';
+      const isTarget = id === targetId;
+      const sedangBuka = el.style.display === 'flex';
+      el.style.display = isTarget && !sedangBuka ? 'flex' : 'none';
     });
   }
 
   if (isSuperAdmin) {
-    container.querySelector('#btnToggleKec')?.addEventListener('click', () => toggleBox('boxFormKec'));
-    container.querySelector('#btnToggleDesa')?.addEventListener('click', () => toggleBox('boxFormDesa'));
-    container.querySelector('#btnToggleTps')?.addEventListener('click', () => toggleBox('boxFormTps'));
+    container.querySelector('#btnToggleKec')?.addEventListener('click', () => {
+      toggleBox('boxFormKec');
+      container.querySelector('#inputNamaKec')?.focus();
+    });
+
+    container.querySelector('#btnToggleDesa')?.addEventListener('click', () => {
+      toggleBox('boxFormDesa');
+      container.querySelector('#inputNamaDesa')?.focus();
+    });
+
+    container.querySelector('#btnToggleTps')?.addEventListener('click', () => {
+      toggleBox('boxFormTps');
+      container.querySelector('#inputNomorTps')?.focus();
+    });
+
+    container.querySelectorAll('.btn-close-modal').forEach(btn => {
+      btn.addEventListener('click', () => toggleBox(''));
+    });
+
+    container.querySelectorAll('.wilayah-modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) toggleBox('');
+      });
+    });
 
     container.querySelector('#formTambahKec')?.addEventListener('submit', async (e) => {
       e.preventDefault();
