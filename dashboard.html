@@ -232,25 +232,16 @@
     .msg.ok { background: var(--green-soft); color: #065f46; display: block; }
     .msg.err { background: var(--red-soft); color: #991b1b; display: block; }
 
-  /* Seragamkan semua kartu item (Akun Tim, TPS, Data KTP, Suara, dll.) */
-    .list-item,
-    #workspace .card > div[style*="border:1px solid"],
-    #workspace .card div[style*="border:1px solid #cbd5e1"],
-    #workspace .card div[style*="border:1px solid #e2e8f0"] {
-      border: 1px solid #bfdbfe !important;
-      border-left: 4px solid #2563eb !important;
-      border-radius: 10px !important;
-      background: #ffffff !important;
-      box-shadow: -2px 0 8px rgba(37, 99, 235, 0.2), 0 2px 5px rgba(15, 23, 42, 0.04) !important;
-    }
-
     .list-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
       padding: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      background: #f8fafc;
     }
 
     .badge {
