@@ -123,10 +123,55 @@ export async function render(container, profil) {
         margin-bottom: 14px;
         box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
       }
+      .admin-search-wrap {
+        position: relative;
+        margin-bottom: 10px;
+      }
+      .admin-search-input {
+        width: 100%;
+        padding: 9px 34px 9px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        font-size: 13px;
+        background: #f8fafc;
+        color: #0f172a;
+        box-sizing: border-box;
+      }
+      .admin-search-input:focus {
+        outline: none;
+        border-color: #2563eb;
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      }
+      .admin-search-clear {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 22px;
+        height: 22px;
+        border: none;
+        border-radius: 50%;
+        background: #e2e8f0;
+        color: #334155;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .admin-search-clear.show {
+        display: flex;
+      }
       .admin-rekap-list {
         display: flex;
         flex-direction: column;
         gap: 10px;
+        max-height: 360px;
+        overflow-y: auto;
+        padding-right: 2px;
       }
       .admin-desa-group {
         background: #f8fafc;
@@ -498,7 +543,11 @@ export async function render(container, profil) {
       <div class="admin-rekap-card">
         <div class="pengepul-summary-head">
           <div class="pengepul-summary-title">📋 Nama Pengepul & Jumlah Target KTP</div>
-          <div class="pengepul-summary-sub">Ketuk baris untuk filter • Atur target tiap pengepul</div>
+          <div class="pengepul-summary-sub" id="infoJumlahDesaPengepul">Ketuk baris untuk filter • Atur target tiap pengepul</div>
+        </div>
+        <div class="admin-search-wrap">
+          <input type="text" id="cariDesaPengepul" class="admin-search-input" placeholder="🔍 Cari nama desa atau nama pengepul..." autocomplete="off" />
+          <button type="button" id="clearCariDesaPengepul" class="admin-search-clear" title="Hapus pencarian">×</button>
         </div>
         <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap pengepul KTP...</div>
       </div>
@@ -659,6 +708,8 @@ export async function render(container, profil) {
   let daftarDesa = [];
   let daftarPengepul = [];
   let cacheListKtp = [];
+  let cacheGrupDesaPengepul = [];
+  let cacheRekapById = new Map();
 
   const desaEl = document.getElementById('ktpDesa');
   const tpsEl = document.getElementById('ktpTps');
@@ -666,6 +717,8 @@ export async function render(container, profil) {
   const filterPenginputEl = document.getElementById('filterPenginputKtp');
   const filterTpsEl = document.getElementById('filterTpsKtp');
   const rekapPerAdminListEl = document.getElementById('rekapPerAdminList');
+  const cariDesaPengepulEl = document.getElementById('cariDesaPengepul');
+  const clearCariDesaPengepulEl = document.getElementById('clearCariDesaPengepul');
 
   const modalInput = document.getElementById('modalInputKtp');
   const modalEdit = document.getElementById('modalEditKtp');
@@ -839,6 +892,154 @@ export async function render(container, profil) {
     }
   }
 
+  function renderDaftarDesaPengepul() {
+    if (!rekapPerAdminListEl) return;
+
+    const kataCari = (cariDesaPengepulEl?.value || '').trim().toLowerCase();
+    if (clearCariDesaPengepulEl) {
+      clearCariDesaPengepulEl.classList.toggle('show', kataCari.length > 0);
+    }
+
+    if (cacheGrupDesaPengepul.length === 0) {
+      rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Belum ada akun Pengepul KTP yang terdaftar.</div>`;
+      return;
+    }
+
+    const grupTersaring = cacheGrupDesaPengepul
+      .map(grp => {
+        const desaCocok = grp.namaDesa.toLowerCase().includes(kataCari);
+        const rowsCocok = !kataCari || desaCocok
+          ? grp.rows
+          : grp.rows.filter(r =>
+              r.nama.toLowerCase().includes(kataCari) ||
+              r.email.toLowerCase().includes(kataCari)
+            );
+        return {
+          ...grp,
+          rowsTampil: rowsCocok,
+          cocokLewatPengepul: Boolean(kataCari && !desaCocok && rowsCocok.length > 0)
+        };
+      })
+      .filter(grp => grp.rowsTampil.length > 0);
+
+    const infoSubEl = document.getElementById('infoJumlahDesaPengepul');
+    if (infoSubEl) {
+      infoSubEl.textContent = kataCari
+        ? `Menampilkan ${grupTersaring.length} dari ${cacheGrupDesaPengepul.length} desa`
+        : `${cacheGrupDesaPengepul.length} desa • Ketuk baris untuk filter`;
+    }
+
+    if (grupTersaring.length === 0) {
+      rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Desa atau pengepul "${cariDesaPengepulEl.value.trim()}" tidak ditemukan.</div>`;
+      return;
+    }
+
+    const aktifId = filterPenginputEl ? filterPenginputEl.value : '';
+    rekapPerAdminListEl.innerHTML = grupTersaring.map(grp => {
+      const rowsSorted = [...grp.rowsTampil].sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+      const hasSelectedChild = rowsSorted.some(r => String(aktifId) === r.id);
+      if (hasSelectedChild) openedAdminDesaIds.add(grp.desaKey);
+
+      const isDesaOpen = openedAdminDesaIds.has(grp.desaKey) || grp.cocokLewatPengepul;
+      const badgeDesa = grp.totalTargetDesa > 0
+        ? `${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
+        : `${grp.totalKtpDesa} KTP`;
+
+      return `
+        <div class="admin-desa-group ${isDesaOpen ? 'expanded' : ''}" id="adminDesaCard-${grp.desaKey}">
+          <div class="admin-desa-head">
+            <div class="admin-desa-title-wrap">
+              <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
+              <div class="admin-desa-total">${badgeDesa}</div>
+            </div>
+            <button type="button" class="btn-rincian-ktp ${isDesaOpen ? 'active' : ''}" data-toggle-admin-desa="${grp.desaKey}">
+              ${isDesaOpen ? 'Tutup Rincian ▴' : 'Rincian ▾'}
+            </button>
+          </div>
+          <div class="admin-desa-rows ${isDesaOpen ? 'open' : ''}" id="adminDesaBody-${grp.desaKey}">
+            ${rowsSorted.map(item => {
+              const isSelected = String(aktifId) === item.id;
+              const punyaTarget = item.target > 0;
+              const persen = punyaTarget ? Math.min(100, Math.round((item.total / item.target) * 100)) : 0;
+              const tercapai = punyaTarget && item.total >= item.target;
+              const labelCapaian = punyaTarget
+                ? `${item.total} / ${item.target} KTP (${persen}%)`
+                : `${item.total} KTP`;
+
+              return `
+                <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
+                  <div class="admin-rekap-top">
+                    <div style="flex:1;">
+                      <div class="admin-rekap-name">${item.nama}</div>
+                      <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+                    </div>
+                    <div class="admin-rekap-actions">
+                      <div class="admin-rekap-count ${tercapai ? 'done' : ''}">${labelCapaian}</div>
+                      <button type="button" class="btn-set-target" data-open-target="${item.id}">🎯 Atur Target</button>
+                    </div>
+                  </div>
+                  ${punyaTarget ? `
+                    <div class="ktp-progress-wrap">
+                      <div class="ktp-progress-fill" style="width:${persen}%;"></div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    rekapPerAdminListEl.querySelectorAll('[data-toggle-admin-desa]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = String(btn.dataset.toggleAdminDesa);
+        const bodyEl = document.getElementById(`adminDesaBody-${key}`);
+        const cardEl = document.getElementById(`adminDesaCard-${key}`);
+        if (!bodyEl) return;
+
+        const akanBuka = !bodyEl.classList.contains('open');
+        bodyEl.classList.toggle('open', akanBuka);
+        if (cardEl) cardEl.classList.toggle('expanded', akanBuka);
+        btn.classList.toggle('active', akanBuka);
+        btn.textContent = akanBuka ? 'Tutup Rincian ▴' : 'Rincian ▾';
+
+        if (akanBuka) openedAdminDesaIds.add(key);
+        else openedAdminDesaIds.delete(key);
+      });
+    });
+
+    rekapPerAdminListEl.querySelectorAll('[data-open-target]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const obj = cacheRekapById.get(String(btn.dataset.openTarget));
+        if (obj) bukaModalTarget(obj);
+      });
+    });
+
+    rekapPerAdminListEl.querySelectorAll('[data-select-penginput]').forEach(row => {
+      row.addEventListener('click', async () => {
+        if (!filterPenginputEl) return;
+        const targetId = String(row.dataset.selectPenginput);
+        filterPenginputEl.value = filterPenginputEl.value === targetId ? '' : targetId;
+        await muatKtp();
+      });
+    });
+  }
+
+  if (cariDesaPengepulEl) {
+    cariDesaPengepulEl.addEventListener('input', renderDaftarDesaPengepul);
+  }
+  if (clearCariDesaPengepulEl) {
+    clearCariDesaPengepulEl.addEventListener('click', () => {
+      if (cariDesaPengepulEl) {
+        cariDesaPengepulEl.value = '';
+        cariDesaPengepulEl.focus();
+      }
+      renderDaftarDesaPengepul();
+    });
+  }
+
   async function perbaruiRekapDanFilterPenginput() {
     if (!canSeeUploader) return;
 
@@ -885,142 +1086,46 @@ export async function render(container, profil) {
       filterPenginputEl.value = masihAdaDiOpsi ? selectedLama : '';
     }
 
-    if (rekapPerAdminListEl) {
-      const rekapById = new Map();
-      const daftarRekap = daftarPengepulTersaring.map(u => {
-        const key = String(u.id);
-        const desaKey = String(u.desa_id || 'tanpa-desa');
-        const obj = {
-          id: key,
-          desaKey,
-          namaDesa: namaDesaById.get(desaKey) || 'Desa Lainnya',
-          nama: u.nama_lengkap,
-          email: u.email || '',
-          target: Number(u.target_ktp || 0),
-          total: hitunganPerUser.get(key) || 0,
-          adaTps: tpsTerisiPerUser.get(key) || 0
-        };
-        rekapById.set(key, obj);
-        return obj;
-      });
+    cacheRekapById = new Map();
+    const daftarRekap = daftarPengepulTersaring.map(u => {
+      const key = String(u.id);
+      const desaKey = String(u.desa_id || 'tanpa-desa');
+      const obj = {
+        id: key,
+        desaKey,
+        namaDesa: namaDesaById.get(desaKey) || 'Desa Lainnya',
+        nama: u.nama_lengkap,
+        email: u.email || '',
+        target: Number(u.target_ktp || 0),
+        total: hitunganPerUser.get(key) || 0,
+        adaTps: tpsTerisiPerUser.get(key) || 0
+      };
+      cacheRekapById.set(key, obj);
+      return obj;
+    });
 
-      if (daftarRekap.length === 0) {
-        rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Belum ada akun Pengepul KTP yang terdaftar.</div>`;
-      } else {
-        const grupPerDesaMap = new Map();
-        daftarRekap.forEach(item => {
-          if (!grupPerDesaMap.has(item.desaKey)) {
-            grupPerDesaMap.set(item.desaKey, {
-              desaKey: item.desaKey,
-              namaDesa: item.namaDesa,
-              totalKtpDesa: 0,
-              totalTargetDesa: 0,
-              rows: []
-            });
-          }
-          const grp = grupPerDesaMap.get(item.desaKey);
-          grp.totalKtpDesa += item.total;
-          grp.totalTargetDesa += item.target;
-          grp.rows.push(item);
-        });
-
-        const grupDesaSorted = Array.from(grupPerDesaMap.values()).sort((a, b) =>
-          a.namaDesa.localeCompare(b.namaDesa)
-        );
-
-        const aktifId = filterPenginputEl ? filterPenginputEl.value : '';
-        rekapPerAdminListEl.innerHTML = grupDesaSorted.map(grp => {
-          const rowsSorted = grp.rows.sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
-          const hasSelectedChild = rowsSorted.some(r => String(aktifId) === r.id);
-          if (hasSelectedChild) openedAdminDesaIds.add(grp.desaKey);
-
-          const isDesaOpen = openedAdminDesaIds.has(grp.desaKey);
-          const badgeDesa = grp.totalTargetDesa > 0
-            ? `${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
-            : `${grp.totalKtpDesa} KTP`;
-
-          return `
-            <div class="admin-desa-group ${isDesaOpen ? 'expanded' : ''}" id="adminDesaCard-${grp.desaKey}">
-              <div class="admin-desa-head">
-                <div class="admin-desa-title-wrap">
-                  <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
-                  <div class="admin-desa-total">${badgeDesa}</div>
-                </div>
-                <button type="button" class="btn-rincian-ktp ${isDesaOpen ? 'active' : ''}" data-toggle-admin-desa="${grp.desaKey}">
-                  ${isDesaOpen ? 'Tutup Rincian ▴' : 'Rincian ▾'}
-                </button>
-              </div>
-              <div class="admin-desa-rows ${isDesaOpen ? 'open' : ''}" id="adminDesaBody-${grp.desaKey}">
-                ${rowsSorted.map(item => {
-                  const isSelected = String(aktifId) === item.id;
-                  const punyaTarget = item.target > 0;
-                  const persen = punyaTarget ? Math.min(100, Math.round((item.total / item.target) * 100)) : 0;
-                  const tercapai = punyaTarget && item.total >= item.target;
-                  const labelCapaian = punyaTarget
-                    ? `${item.total} / ${item.target} KTP (${persen}%)`
-                    : `${item.total} KTP`;
-
-                  return `
-                    <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
-                      <div class="admin-rekap-top">
-                        <div style="flex:1;">
-                          <div class="admin-rekap-name">${item.nama}</div>
-                          <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
-                        </div>
-                        <div class="admin-rekap-actions">
-                          <div class="admin-rekap-count ${tercapai ? 'done' : ''}">${labelCapaian}</div>
-                          <button type="button" class="btn-set-target" data-open-target="${item.id}">🎯 Atur Target</button>
-                        </div>
-                      </div>
-                      ${punyaTarget ? `
-                        <div class="ktp-progress-wrap">
-                          <div class="ktp-progress-fill" style="width:${persen}%;"></div>
-                        </div>
-                      ` : ''}
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        rekapPerAdminListEl.querySelectorAll('[data-toggle-admin-desa]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const key = String(btn.dataset.toggleAdminDesa);
-            const bodyEl = document.getElementById(`adminDesaBody-${key}`);
-            const cardEl = document.getElementById(`adminDesaCard-${key}`);
-            if (!bodyEl) return;
-
-            const akanBuka = !bodyEl.classList.contains('open');
-            bodyEl.classList.toggle('open', akanBuka);
-            if (cardEl) cardEl.classList.toggle('expanded', akanBuka);
-            btn.classList.toggle('active', akanBuka);
-            btn.textContent = akanBuka ? 'Tutup Rincian ▴' : 'Rincian ▾';
-
-            if (akanBuka) openedAdminDesaIds.add(key);
-            else openedAdminDesaIds.delete(key);
-          });
-        });
-
-        rekapPerAdminListEl.querySelectorAll('[data-open-target]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const obj = rekapById.get(String(btn.dataset.openTarget));
-            if (obj) bukaModalTarget(obj);
-          });
-        });
-
-        rekapPerAdminListEl.querySelectorAll('[data-select-penginput]').forEach(row => {
-          row.addEventListener('click', async () => {
-            if (!filterPenginputEl) return;
-            const targetId = String(row.dataset.selectPenginput);
-            filterPenginputEl.value = filterPenginputEl.value === targetId ? '' : targetId;
-            await muatKtp();
-          });
+    const grupPerDesaMap = new Map();
+    daftarRekap.forEach(item => {
+      if (!grupPerDesaMap.has(item.desaKey)) {
+        grupPerDesaMap.set(item.desaKey, {
+          desaKey: item.desaKey,
+          namaDesa: item.namaDesa,
+          totalKtpDesa: 0,
+          totalTargetDesa: 0,
+          rows: []
         });
       }
-    }
+      const grp = grupPerDesaMap.get(item.desaKey);
+      grp.totalKtpDesa += item.total;
+      grp.totalTargetDesa += item.target;
+      grp.rows.push(item);
+    });
+
+    cacheGrupDesaPengepul = Array.from(grupPerDesaMap.values()).sort((a, b) =>
+      a.namaDesa.localeCompare(b.namaDesa)
+    );
+
+    renderDaftarDesaPengepul();
   }
 
   document.getElementById('formTargetPengepul').addEventListener('submit', async (e) => {
