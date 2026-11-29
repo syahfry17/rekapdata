@@ -177,7 +177,7 @@ export async function render(container, profil) {
         background: #f8fafc;
         border: 1px solid #cbd5e1;
         border-radius: 12px;
-        padding: 10px;
+        padding: 10px 12px;
         transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
       }
       .admin-desa-group.expanded {
@@ -190,16 +190,17 @@ export async function render(container, profil) {
         justify-content: space-between;
         align-items: center;
         gap: 8px;
-        flex-wrap: wrap;
       }
       .admin-desa-title-wrap {
         display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        min-width: 0;
+        flex: 1;
       }
       .admin-desa-title {
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 800;
         color: #1e3a8a;
         text-transform: uppercase;
@@ -217,8 +218,8 @@ export async function render(container, profil) {
         display: none;
         flex-direction: column;
         gap: 7px;
-        margin-top: 8px;
-        padding-top: 8px;
+        margin-top: 10px;
+        padding-top: 10px;
         border-top: 1px solid #e2e8f0;
       }
       .admin-desa-rows.open {
@@ -390,6 +391,8 @@ export async function render(container, profil) {
         background: #eff6ff;
         color: #1e3a8a;
         cursor: pointer;
+        flex-shrink: 0;
+        white-space: nowrap;
       }
       .btn-rincian-ktp.active {
         background: #1e3a8a;
@@ -942,7 +945,7 @@ export async function render(container, profil) {
 
       const isDesaOpen = openedAdminDesaIds.has(grp.desaKey) || grp.cocokLewatPengepul;
       const badgeDesa = grp.totalTargetDesa > 0
-        ? `${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
+        ? `Target: ${grp.totalKtpDesa} / ${grp.totalTargetDesa} KTP`
         : `${grp.totalKtpDesa} KTP`;
 
       return `
@@ -950,7 +953,7 @@ export async function render(container, profil) {
           <div class="admin-desa-head">
             <div class="admin-desa-title-wrap">
               <div class="admin-desa-title">🏘️ ${grp.namaDesa}</div>
-              <div class="admin-desa-total">${badgeDesa}</div>
+              <div class="admin-desa-total">${badgeDesa} • ${grp.rows.length} pengepul</div>
             </div>
             <button type="button" class="btn-rincian-ktp ${isDesaOpen ? 'active' : ''}" data-toggle-admin-desa="${grp.desaKey}">
               ${isDesaOpen ? 'Tutup Rincian ▴' : 'Rincian ▾'}
@@ -992,7 +995,8 @@ export async function render(container, profil) {
     }).join('');
 
     rekapPerAdminListEl.querySelectorAll('[data-toggle-admin-desa]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const key = String(btn.dataset.toggleAdminDesa);
         const bodyEl = document.getElementById(`adminDesaBody-${key}`);
         const cardEl = document.getElementById(`adminDesaCard-${key}`);
