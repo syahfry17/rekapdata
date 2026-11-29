@@ -36,11 +36,12 @@ export async function render(container, profil) {
         border-radius: 12px;
         padding: 12px;
         margin-bottom: 12px;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
       }
       .tim-group.expanded {
-        border-color: #60a5fa;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+        background: #ffffff !important;
+        border: 1.5px solid #2563eb !important;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.26);
       }
       .tim-group-head {
         display: flex;
