@@ -209,7 +209,7 @@ export async function render(container, profil) {
           : `<div style="font-size:12px; color:#64748b; margin-top:6px;">Belum ada TPS</div>`;
 
         return `
-            <div style="position:relative; overflow:hidden; border:1px solid #dbeafe; border-left:4px solid transparent; border-radius:12px; padding:13px 13px 13px 15px; margin-top:12px; background:linear-gradient(180deg, #2563eb 0%, rgba(37, 99, 235, 0.35) 68%, rgba(37, 99, 235, 0) 100%) left top / 4px 100% no-repeat, #ffffff; box-shadow:0 2px 6px rgba(15, 23, 42, 0.04);">
+            <div style="border:1.5px solid #2563eb; border-radius:12px; padding:13px; margin-top:12px; background:#ffffff; box-shadow:0 0 12px rgba(37, 99, 235, 0.26);">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between;">
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <strong style="font-size:14px; color:#0f172a;">${d.nama_desa}</strong>
