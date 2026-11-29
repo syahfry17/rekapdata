@@ -1,5 +1,57 @@
 import { supabase } from '../config.js';
 
+const GDRIVE_UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbyRDBzLTlR8GVCsBjFCt7ZzkNhL79Q6MMvY6RYLw7dmoVxLHToUnPIH3zlp6ssGdC3R/exec';
+
+async function kompresDanUploadKeDrive(file, jenis, namaFile) {
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1500;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        resolve(dataUrl.split(',')[1]);
+      };
+      img.onerror = () => reject(new Error('File foto C1 tidak dapat dibaca.'));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file dari HP.'));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch(GDRIVE_UPLOAD_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      base64,
+      mimeType: 'image/jpeg',
+      fileName: namaFile,
+      jenis
+    })
+  });
+
+  const json = await res.json();
+  if (!json.ok || !json.url) {
+    throw new Error(json.error || 'Gagal mengunggah foto C1 ke Google Drive.');
+  }
+  return json.url;
+}
+
 export async function render(container, profil) {
   const isSuper = profil.role === 'super_admin';
   const isAdminDesa = profil.role === 'admin_desa';
@@ -178,6 +230,24 @@ export async function render(container, profil) {
         box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16), 0 0 12px rgba(37, 99, 235, 0.2);
       }
 
+      .btn-view-c1 {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 7px;
+        padding: 5px 10px;
+        background: #ecfdf5;
+        border: 1px solid #6ee7b7;
+        color: #065f46;
+        border-radius: 7px;
+        font-size: 11px;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .btn-view-c1:active {
+        transform: scale(0.98);
+      }
+
       /* Gaya Modal Pop-up Suara TPS */
       .modal-suara-bg {
         position: fixed;
@@ -288,6 +358,12 @@ export async function render(container, profil) {
           </div>
 
           <div class="form-group">
+            <label>Foto C1 Plano <span id="labelWajibC1" style="color:#dc2626; font-weight:700;">(Wajib)</span></label>
+            <div id="infoFotoC1Lama" style="margin-bottom:6px;"></div>
+            <input type="file" id="suaraFotoC1" accept="image/*" required />
+          </div>
+
+          <div class="form-group">
             <label>Catatan Saksi / Keterangan C1 (Opsional)</label>
             <input type="text" id="suaraCatatan" placeholder="Contoh: Saksi hadir lengkap, C1 plano aman" />
           </div>
@@ -306,7 +382,6 @@ export async function render(container, profil) {
     msgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  // Menyimpan ID kecamatan & desa yang sedang dibuka rinciannya
   const openedKecSuaraIds = new Set();
   const openedDesaSuaraIds = new Set();
 
@@ -318,6 +393,9 @@ export async function render(container, profil) {
   const tpsEl = document.getElementById('suaraTps');
   const inputCalon = document.getElementById('suaraCalon');
   const inputTidakSah = document.getElementById('suaraTidakSah');
+  const inputFotoC1 = document.getElementById('suaraFotoC1');
+  const infoFotoC1Lama = document.getElementById('infoFotoC1Lama');
+  const labelWajibC1 = document.getElementById('labelWajibC1');
   const inputCatatan = document.getElementById('suaraCatatan');
   const btnSimpan = document.getElementById('btnSimpanSuara');
   const lockBanner = document.getElementById('lockBanner');
@@ -341,6 +419,7 @@ export async function render(container, profil) {
   function setFormDisabled(disabled) {
     inputCalon.disabled = disabled;
     inputTidakSah.disabled = disabled;
+    inputFotoC1.disabled = disabled;
     inputCatatan.disabled = disabled;
   }
 
@@ -357,18 +436,22 @@ export async function render(container, profil) {
   async function isiFormJikaSudahAda() {
     const tpsId = parseInt(tpsEl.value, 10);
     existingRecord = null;
+    inputFotoC1.value = '';
 
     if (!tpsId) {
       inputCalon.value = '';
       inputTidakSah.value = '';
       inputCatatan.value = '';
+      infoFotoC1Lama.innerHTML = '';
+      inputFotoC1.required = true;
+      labelWajibC1.textContent = '(Wajib)';
       lockBanner.style.display = 'none';
       return;
     }
 
     const { data } = await supabase
       .from('suara_tps')
-      .select('id, suara_calon, suara_tidak_sah, catatan, terkunci')
+      .select('id, suara_calon, suara_tidak_sah, foto_c1_url, catatan, terkunci')
       .eq('tps_id', tpsId)
       .maybeSingle();
 
@@ -378,6 +461,16 @@ export async function render(container, profil) {
       inputCalon.value = existingRecord.suara_calon ?? 0;
       inputTidakSah.value = existingRecord.suara_tidak_sah ?? 0;
       inputCatatan.value = existingRecord.catatan || '';
+
+      if (existingRecord.foto_c1_url) {
+        inputFotoC1.required = false;
+        labelWajibC1.textContent = '(Opsional jika tidak ganti foto)';
+        infoFotoC1Lama.innerHTML = `<a href="${existingRecord.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1">🖼️ Lihat Foto C1 Saat Ini</a>`;
+      } else {
+        inputFotoC1.required = true;
+        labelWajibC1.textContent = '(Wajib)';
+        infoFotoC1Lama.innerHTML = `<span style="font-size:11px; color:#dc2626;">Belum ada foto C1 terlampir</span>`;
+      }
 
       const isLocked = existingRecord.terkunci !== false;
 
@@ -409,13 +502,16 @@ export async function render(container, profil) {
         lockBanner.style.border = isLocked ? '1px solid #bfdbfe' : '1px solid #fde68a';
         lockBanner.style.color = isLocked ? '#1e3a8a' : '#92400e';
         lockBanner.innerHTML = isLocked
-          ? '🔒 <strong>Status TPS ini: Terkunci.</strong> Anda dapat langsung mengubah angka di bawah jika terjadi kesalahan input Saksi.'
+          ? '🔒 <strong>Status TPS ini: Terkunci.</strong> Anda dapat langsung mengubah angka atau foto C1 di bawah jika terjadi kesalahan.'
           : '🔓 <strong>Status TPS ini: Kunci Terbuka.</strong> Saksi sedang diizinkan mengirim ulang angka dari HP-nya.';
       }
     } else {
       inputCalon.value = '';
       inputTidakSah.value = '';
       inputCatatan.value = '';
+      infoFotoC1Lama.innerHTML = '';
+      inputFotoC1.required = true;
+      labelWajibC1.textContent = '(Wajib)';
       setFormDisabled(false);
       btnSimpan.style.display = 'block';
       btnSimpan.textContent = 'Kirim Hasil Suara TPS';
@@ -469,6 +565,10 @@ export async function render(container, profil) {
     const kecIdVal = item.desa?.kecamatan_id || '';
     const desaIdVal = item.desa_id || '';
 
+    const tombolFotoC1 = item.foto_c1_url
+      ? `<div><a href="${item.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1">🖼️ Lihat Foto C1</a></div>`
+      : '';
+
     const aksiAdmin = canManage ? `
       <div style="display:flex; gap:6px; margin-top:8px; width:100%;">
         <button type="button" class="btn-mini btn-edit-suara" data-desa="${desaIdVal}" data-tps="${item.tps_id}" data-kec="${kecIdVal}">
@@ -495,6 +595,7 @@ export async function render(container, profil) {
           ${item.users_tim?.nama_lengkap ? ' • Saksi: ' + item.users_tim.nama_lengkap : ''}
         </div>
         ${item.catatan ? `<div style="font-size:12px; color:#64748b; margin-top:2px;">Catatan: ${item.catatan}</div>` : ''}
+        ${tombolFotoC1}
         ${aksiAdmin}
       </div>
     `;
@@ -528,7 +629,7 @@ export async function render(container, profil) {
     const listEl = document.getElementById('listSuara');
     let query = supabase
       .from('suara_tps')
-      .select('id, desa_id, tps_id, suara_calon, suara_tidak_sah, catatan, terkunci, created_at, desa(nama_desa, kecamatan_id, kecamatan(nama_kecamatan)), tps(nomor_tps), users_tim(nama_lengkap)')
+      .select('id, desa_id, tps_id, suara_calon, suara_tidak_sah, foto_c1_url, catatan, terkunci, created_at, desa(nama_desa, kecamatan_id, kecamatan(nama_kecamatan)), tps(nomor_tps), users_tim(nama_lengkap)')
       .order('created_at', { ascending: false });
 
     if (!isSuper && profil.desa_id) {
@@ -551,7 +652,6 @@ export async function render(container, profil) {
       return;
     }
 
-    // Kelompokkan per Kecamatan -> per Desa -> per TPS
     const grupKecMap = new Map();
     rows.forEach(item => {
       const kecKey = item.desa?.kecamatan_id ? `kec-${item.desa.kecamatan_id}` : 'tanpa-kec';
@@ -614,7 +714,6 @@ export async function render(container, profil) {
       `;
     }).join('');
 
-    // Toggle Rincian Kecamatan
     listEl.querySelectorAll('[data-toggle-suara-kec]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = String(btn.dataset.toggleSuaraKec);
@@ -633,7 +732,6 @@ export async function render(container, profil) {
       });
     });
 
-    // Toggle Rincian TPS per Desa
     listEl.querySelectorAll('[data-toggle-suara-desa]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = String(btn.dataset.toggleSuaraDesa);
@@ -699,16 +797,25 @@ export async function render(container, profil) {
     const suara_calon = parseInt(inputCalon.value, 10) || 0;
     const suara_tidak_sah = parseInt(inputTidakSah.value, 10) || 0;
     const catatan = inputCatatan.value.trim();
+    const fileC1Baru = inputFotoC1.files?.[0];
+    let foto_c1_url = existingRecord?.foto_c1_url || null;
 
     if (!desa_id || !tps_id) {
       return showMsg('Pilih Desa dan Nomor TPS terlebih dahulu.', true);
     }
 
+    if (!foto_c1_url && !fileC1Baru) {
+      return showMsg('Foto C1 Plano wajib diunggah sebelum menyimpan laporan suara.', true);
+    }
+
+    const nomorTpsText = tpsEl.options[tpsEl.selectedIndex]?.text || `TPS_${tps_id}`;
+    const desaObj = daftarDesa.find(d => d.id === desa_id);
+    const namaDesaClean = (desaObj?.nama_desa || 'DESA').toUpperCase().replace(/[^A-Z0-9]/g, '_');
+
     if (isSaksi) {
       if (existingRecord && existingRecord.terkunci !== false) {
         return showMsg('Data suara sudah terkunci. Hubungi Admin Desa untuk melakukan koreksi.', true);
       }
-      const nomorTpsText = tpsEl.options[tpsEl.selectedIndex]?.text || '';
       const yakin = confirm(
         `Konfirmasi Kirim Suara (${nomorTpsText}):\n\n` +
         `• Suara Calon: ${suara_calon.toLocaleString('id-ID')}\n` +
@@ -719,52 +826,61 @@ export async function render(container, profil) {
     }
 
     btnSimpan.disabled = true;
-    btnSimpan.textContent = 'Menyimpan & mengunci...';
 
-    let error;
-    if (existingRecord) {
-      const res = await supabase
-        .from('suara_tps')
-        .update({
-          suara_calon,
-          suara_tidak_sah,
-          catatan,
-          terkunci: true,
-          updated_at: new Date().toISOString()
-        })
-        .eq('tps_id', tps_id);
-      error = res.error;
-    } else {
-      const res = await supabase
-        .from('suara_tps')
-        .insert({
-          tps_id,
-          desa_id,
-          suara_calon,
-          suara_tidak_sah,
-          catatan,
-          saksi_id: profil.id,
-          terkunci: true
-        });
-      error = res.error;
-    }
+    try {
+      if (fileC1Baru) {
+        btnSimpan.textContent = 'Mengunggah foto C1 Plano...';
+        const namaFileC1 = `C1_${namaDesaClean}_${nomorTpsText.replace(/[^A-Z0-9]/gi, '_')}.jpg`;
+        foto_c1_url = await kompresDanUploadKeDrive(fileC1Baru, 'c1', namaFileC1);
+      }
 
-    btnSimpan.disabled = false;
+      btnSimpan.textContent = 'Menyimpan & mengunci...';
+      let error;
+      if (existingRecord) {
+        const res = await supabase
+          .from('suara_tps')
+          .update({
+            suara_calon,
+            suara_tidak_sah,
+            foto_c1_url,
+            catatan,
+            terkunci: true,
+            updated_at: new Date().toISOString()
+          })
+          .eq('tps_id', tps_id);
+        error = res.error;
+      } else {
+        const res = await supabase
+          .from('suara_tps')
+          .insert({
+            tps_id,
+            desa_id,
+            suara_calon,
+            suara_tidak_sah,
+            foto_c1_url,
+            catatan,
+            saksi_id: profil.id,
+            terkunci: true
+          });
+        error = res.error;
+      }
 
-    if (error) {
-      btnSimpan.textContent = 'Kirim Hasil Suara TPS';
+      if (error) throw new Error(error.message);
+
+      if (desaObj?.kecamatan_id) openedKecSuaraIds.add(`kec-${desaObj.kecamatan_id}`);
+      if (desa_id) openedDesaSuaraIds.add(`desa-${desa_id}`);
+
       tutupModalSuara();
-      return showMsg(`Gagal menyimpan suara: ${error.message}`, true);
+      showMsg(`Hasil suara TPS berhasil disimpan (${suara_calon.toLocaleString('id-ID')} suara) dan otomatis dikunci.`);
+      await isiFormJikaSudahAda();
+      await muatLaporanSuara();
+    } catch (err) {
+      tutupModalSuara();
+      showMsg(`Gagal menyimpan suara: ${err.message}`, true);
+    } finally {
+      btnSimpan.disabled = false;
+      btnSimpan.textContent = 'Kirim Hasil Suara TPS';
     }
-
-    const desaObj = daftarDesa.find(d => d.id === desa_id);
-    if (desaObj?.kecamatan_id) openedKecSuaraIds.add(`kec-${desaObj.kecamatan_id}`);
-    if (desa_id) openedDesaSuaraIds.add(`desa-${desa_id}`);
-
-    tutupModalSuara();
-    showMsg(`Hasil suara TPS berhasil disimpan (${suara_calon.toLocaleString('id-ID')} suara) dan otomatis dikunci.`);
-    await isiFormJikaSudahAda();
-    await muatLaporanSuara();
   });
 
   if (filterDesaEl) {
