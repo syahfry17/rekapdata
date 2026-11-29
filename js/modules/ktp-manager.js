@@ -82,6 +82,57 @@ export async function render(container, profil) {
         color: #1e3a8a;
       }
 
+      /* Rekap setoran per penginput / admin untuk Super Admin & Admin Desa */
+      .admin-rekap-card {
+        background: #ffffff;
+        border: 1.5px solid #2563eb;
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+      }
+      .admin-rekap-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .admin-rekap-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 8px 10px;
+        cursor: pointer;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+      }
+      .admin-rekap-row.selected {
+        background: #eff6ff;
+        border-color: #2563eb;
+      }
+      .admin-rekap-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+      .admin-rekap-meta {
+        font-size: 11px;
+        color: #64748b;
+        margin-top: 1px;
+        word-break: break-all;
+      }
+      .admin-rekap-count {
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 4px 9px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+
       /* Level 1: Grup Desa */
       .ktp-desa-group {
         background: #ffffff;
@@ -321,6 +372,16 @@ export async function render(container, profil) {
       </div>
     ` : ''}
 
+    ${canSeeUploader ? `
+      <div class="admin-rekap-card">
+        <div class="pengepul-summary-head">
+          <div class="pengepul-summary-title">📋 Rekap Input KTP per Admin / Penginput</div>
+          <div class="pengepul-summary-sub">Ketuk baris untuk memfilter</div>
+        </div>
+        <div id="rekapPerAdminList" class="admin-rekap-list">Memuat rekap penginput...</div>
+      </div>
+    ` : ''}
+
     <button type="button" class="btn-open-ktp" id="openModalInputKtp">+ Input Data KTP Pendukung</button>
 
     <div class="card">
@@ -455,6 +516,7 @@ export async function render(container, profil) {
   const filterDesaEl = document.getElementById('filterDesaKtp');
   const filterPenginputEl = document.getElementById('filterPenginputKtp');
   const filterTpsEl = document.getElementById('filterTpsKtp');
+  const rekapPerAdminListEl = document.getElementById('rekapPerAdminList');
 
   const modalInput = document.getElementById('modalInputKtp');
   const modalEdit = document.getElementById('modalEditKtp');
@@ -524,7 +586,7 @@ export async function render(container, profil) {
       }).join('');
   }
 
-  if (filterPenginputEl) {
+  if (canSeeUploader) {
     let qUsers = supabase
       .from('users_tim')
       .select('id, nama_lengkap, role, email')
@@ -567,13 +629,13 @@ export async function render(container, profil) {
     if (elBelum) elBelum.textContent = belumTps.toLocaleString('id-ID');
   }
 
-  async function perbaruiDropdownPenginput() {
-    if (!filterPenginputEl) return;
+  async function perbaruiRekapDanFilterPenginput() {
+    if (!canSeeUploader) return;
 
-    const selectedLama = filterPenginputEl.value;
+    const selectedLama = filterPenginputEl ? filterPenginputEl.value : '';
     let qKtpPenginput = supabase
       .from('data_ktp')
-      .select('pengepul_id');
+      .select('pengepul_id, tps_id');
 
     if (!isSuper && profil.desa_id) {
       qKtpPenginput = qKtpPenginput.eq('desa_id', profil.desa_id);
@@ -583,20 +645,70 @@ export async function render(container, profil) {
 
     const { data: rowsPenginput } = await qKtpPenginput;
     const hitunganPerUser = new Map();
+    const tpsTerisiPerUser = new Map();
+
     (rowsPenginput || []).forEach(r => {
       if (!r.pengepul_id) return;
       const key = String(r.pengepul_id);
       hitunganPerUser.set(key, (hitunganPerUser.get(key) || 0) + 1);
+      if (r.tps_id) {
+        tpsTerisiPerUser.set(key, (tpsTerisiPerUser.get(key) || 0) + 1);
+      }
     });
 
-    filterPenginputEl.innerHTML = '<option value="">Semua Penginput</option>' +
-      daftarUsers.map(u => {
-        const jml = hitunganPerUser.get(String(u.id)) || 0;
-        const infoEmail = u.email ? ` (${u.email})` : '';
-        return `<option value="${u.id}">${u.nama_lengkap}${infoEmail} • ${jml} KTP</option>`;
-      }).join('');
+    if (filterPenginputEl) {
+      filterPenginputEl.innerHTML = '<option value="">Semua Penginput</option>' +
+        daftarUsers.map(u => {
+          const jml = hitunganPerUser.get(String(u.id)) || 0;
+          const infoEmail = u.email ? ` (${u.email})` : '';
+          return `<option value="${u.id}">${u.nama_lengkap}${infoEmail} • ${jml} KTP</option>`;
+        }).join('');
 
-    filterPenginputEl.value = selectedLama;
+      filterPenginputEl.value = selectedLama;
+    }
+
+    if (rekapPerAdminListEl) {
+      const daftarRekap = daftarUsers
+        .map(u => {
+          const key = String(u.id);
+          return {
+            id: key,
+            nama: u.nama_lengkap,
+            email: u.email || '',
+            role: u.role || '',
+            total: hitunganPerUser.get(key) || 0,
+            adaTps: tpsTerisiPerUser.get(key) || 0
+          };
+        })
+        .sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+
+      if (daftarRekap.length === 0) {
+        rekapPerAdminListEl.innerHTML = `<div class="admin-rekap-meta">Belum ada akun tim yang terdaftar.</div>`;
+      } else {
+        rekapPerAdminListEl.innerHTML = daftarRekap.map(item => {
+          const isSelected = String(selectedLama) === item.id;
+          const labelRole = item.role ? item.role.replace('_', ' ') : 'tim';
+          return `
+            <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
+              <div>
+                <div class="admin-rekap-name">${item.nama}</div>
+                <div class="admin-rekap-meta">${labelRole}${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+              </div>
+              <div class="admin-rekap-count">${item.total} KTP</div>
+            </div>
+          `;
+        }).join('');
+
+        rekapPerAdminListEl.querySelectorAll('[data-select-penginput]').forEach(row => {
+          row.addEventListener('click', async () => {
+            if (!filterPenginputEl) return;
+            const targetId = String(row.dataset.selectPenginput);
+            filterPenginputEl.value = filterPenginputEl.value === targetId ? '' : targetId;
+            await muatKtp();
+          });
+        });
+      }
+    }
   }
 
   isiDropdownTps(desaEl, tpsEl);
@@ -661,7 +773,7 @@ export async function render(container, profil) {
 
     await Promise.all([
       perbaruiStatistikPengepul(),
-      perbaruiDropdownPenginput()
+      perbaruiRekapDanFilterPenginput()
     ]);
 
     let query = supabase
