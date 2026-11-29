@@ -40,6 +40,22 @@ export async function render(container, profil) {
         transform: scale(0.99);
       }
 
+      .suara-header-row {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      #filterDesaSuara {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        padding: 8px 10px;
+        font-size: 12.5px;
+      }
+
       /* Level 1: Grup Kecamatan */
       .suara-kec-group {
         background: #ffffff;
@@ -50,8 +66,8 @@ export async function render(container, profil) {
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
       }
       .suara-kec-group.expanded {
-        border-color: #60a5fa;
-        box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+        border: 1.5px solid #2563eb;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.26);
       }
       .suara-kec-head {
         display: flex;
@@ -95,8 +111,8 @@ export async function render(container, profil) {
       }
       .suara-desa-group.expanded {
         background: #ffffff;
-        border-color: #93c5fd;
-        box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+        border: 1.5px solid #2563eb;
+        box-shadow: 0 0 12px rgba(37, 99, 235, 0.24);
       }
       .suara-desa-head {
         display: flex;
@@ -231,9 +247,9 @@ export async function render(container, profil) {
     <button type="button" class="btn-open-suara" id="openModalSuara">${labelTombolUtama}</button>
 
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+      <div class="suara-header-row">
         <h2 style="margin:0;">Laporan Suara Masuk (<span id="jumlahTpsMasuk">0</span> TPS)</h2>
-        ${isSuper ? `<select id="filterDesaSuara" style="width:auto; padding:6px 10px; font-size:12px;"><option value="">Semua Desa</option></select>` : ''}
+        ${isSuper ? `<select id="filterDesaSuara"><option value="">Semua Desa</option></select>` : ''}
       </div>
       <div id="listSuara">Memuat laporan suara...</div>
     </div>
