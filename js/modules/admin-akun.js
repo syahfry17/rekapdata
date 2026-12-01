@@ -246,22 +246,25 @@ export async function render(container, profil) {
           <div class="form-group">
             <label>Jabatan / Role</label>
             <select id="akunRole" required>
-              <option value="admin_desa">Admin Desa (Mengurus 1 Desa)</option>
-              <option value="pengepul">Pengepul KTP</option>
-              <option value="saksi">Saksi TPS</option>
+              <option value="admin_desa">Admin Desa (Maks. 1 per Desa)</option>
+              <option value="pengepul">Pengepul KTP (Boleh Banyak)</option>
+              <option value="saksi">Saksi TPS (Maks. 1 per TPS)</option>
               <option value="super_admin">Super Admin (Semua Wilayah)</option>
             </select>
           </div>
 
-          <div class="form-grid" id="wrapWilayah">
-            <div class="form-group">
-              <label>Pilih Kecamatan</label>
-              <select id="akunKecamatan"></select>
+          <div id="wrapWilayah">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Pilih Kecamatan</label>
+                <select id="akunKecamatan"></select>
+              </div>
+              <div class="form-group">
+                <label>Tugas di Desa</label>
+                <select id="akunDesa"></select>
+              </div>
             </div>
-            <div class="form-group">
-              <label>Tugas di Desa</label>
-              <select id="akunDesa"></select>
-            </div>
+            <div id="infoAdminDesaTerdaftar" style="font-size:11.5px; margin-top:-6px; margin-bottom:10px;"></div>
           </div>
 
           <div class="form-group" id="wrapTps" style="display:none;">
@@ -299,7 +302,7 @@ export async function render(container, profil) {
   const modalAkun = document.getElementById('modalBuatAkun');
   const bukaModalAkun = () => {
     modalAkun.classList.add('open');
-    if (roleEl.value === 'saksi') updateDropdownTps();
+    updateDropdownDesa();
     document.getElementById('akunNama').focus();
   };
   const tutupModalAkun = () => modalAkun.classList.remove('open');
@@ -321,6 +324,7 @@ export async function render(container, profil) {
   const tpsEl = document.getElementById('akunTps');
   const wrapWilayah = document.getElementById('wrapWilayah');
   const wrapTps = document.getElementById('wrapTps');
+  const infoAdminDesaEl = document.getElementById('infoAdminDesaTerdaftar');
   const infoSaksiTpsEl = document.getElementById('infoSaksiTpsTerdaftar');
   const filterKecEl = document.getElementById('filterKecAkun');
 
@@ -338,6 +342,14 @@ export async function render(container, profil) {
     saksi: 4
   };
 
+  function cariAdminDesaExisting(desaId) {
+    if (!desaId) return null;
+    return semuaAkun.find(u =>
+      u.role === 'admin_desa' &&
+      String(u.desa_id) === String(desaId)
+    ) || null;
+  }
+
   function cariSaksiExisting(desaId, tpsId) {
     if (!desaId || !tpsId) return null;
     return semuaAkun.find(u =>
@@ -345,6 +357,24 @@ export async function render(container, profil) {
       String(u.desa_id) === String(desaId) &&
       String(u.tps_id) === String(tpsId)
     ) || null;
+  }
+
+  function perbaruiInfoStatusDesa() {
+    if (!infoAdminDesaEl || roleEl.value !== 'admin_desa') {
+      if (infoAdminDesaEl) infoAdminDesaEl.innerHTML = '';
+      return;
+    }
+
+    const desaId = parseInt(desaEl.value, 10);
+    const adminAda = cariAdminDesaExisting(desaId);
+
+    if (adminAda) {
+      infoAdminDesaEl.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ Desa ini sudah memiliki Admin Desa: ${adminAda.nama_lengkap} (${adminAda.aktif ? 'Aktif' : 'Nonaktif'}). Tidak bisa membuat Admin Desa ganda.</span>`;
+    } else if (desaId) {
+      infoAdminDesaEl.innerHTML = `<span style="color:#059669; font-weight:600;">✅ Slot Admin Desa untuk desa ini masih kosong.</span>`;
+    } else {
+      infoAdminDesaEl.innerHTML = '';
+    }
   }
 
   function perbaruiInfoStatusTps() {
@@ -368,14 +398,25 @@ export async function render(container, profil) {
 
   function updateDropdownDesa() {
     const kecId = kecEl.value;
+    const isPilihAdminDesa = roleEl.value === 'admin_desa';
+    const desaSebelumnya = desaEl.value;
     const daftarDesa = kecId
       ? semuaDesa.filter(d => String(d.kecamatan_id) === kecId)
       : semuaDesa;
 
     desaEl.innerHTML = daftarDesa.length > 0
-      ? daftarDesa.map(d => `<option value="${d.id}">${d.nama_desa}</option>`).join('')
+      ? daftarDesa.map(d => {
+          const adminAda = isPilihAdminDesa ? cariAdminDesaExisting(d.id) : null;
+          const labelTerisi = adminAda ? ` — (Sudah ada Admin Desa: ${adminAda.nama_lengkap})` : '';
+          return `<option value="${d.id}">${d.nama_desa}${labelTerisi}</option>`;
+        }).join('')
       : '<option value="">-- Belum ada desa di kecamatan ini --</option>';
 
+    if (desaSebelumnya && daftarDesa.some(d => String(d.id) === String(desaSebelumnya))) {
+      desaEl.value = desaSebelumnya;
+    }
+
+    perbaruiInfoStatusDesa();
     updateDropdownTps();
   }
 
@@ -397,13 +438,16 @@ export async function render(container, profil) {
 
   roleEl.addEventListener('change', () => {
     const r = roleEl.value;
-    wrapWilayah.style.display = r === 'super_admin' ? 'none' : 'grid';
+    wrapWilayah.style.display = r === 'super_admin' ? 'none' : 'block';
     wrapTps.style.display = r === 'saksi' ? 'block' : 'none';
-    if (r === 'saksi') updateDropdownTps();
+    updateDropdownDesa();
   });
 
   kecEl.addEventListener('change', updateDropdownDesa);
-  desaEl.addEventListener('change', updateDropdownTps);
+  desaEl.addEventListener('change', () => {
+    perbaruiInfoStatusDesa();
+    updateDropdownTps();
+  });
   tpsEl.addEventListener('change', perbaruiInfoStatusTps);
 
   async function muatData() {
@@ -637,12 +681,34 @@ export async function render(container, profil) {
       if (role !== 'super_admin' && !desa_id) {
         throw new Error('Pilih desa terlebih dahulu.');
       }
+
+      // 1. Cek anti-dobel Admin Desa (1 desa wajib maksimal 1 admin_desa)
+      if (role === 'admin_desa') {
+        const { data: adminDuplikat, error: cekAdminErr } = await supabase
+          .from('users_tim')
+          .select('id, nama_lengkap, email, aktif')
+          .eq('role', 'admin_desa')
+          .eq('desa_id', desa_id)
+          .limit(1)
+          .maybeSingle();
+
+        if (cekAdminErr) throw cekAdminErr;
+
+        if (adminDuplikat) {
+          const desaObj = semuaDesa.find(d => d.id === desa_id);
+          const namaDesa = desaObj?.nama_desa || 'desa ini';
+          throw new Error(
+            `DITOLAK: ${namaDesa} sudah memiliki akun Admin Desa terdaftar atas nama "${adminDuplikat.nama_lengkap}". Hapus akun Admin Desa lama terlebih dahulu jika ingin menggantinya.`
+          );
+        }
+      }
+
+      // 2. Cek anti-dobel Saksi TPS (1 TPS wajib maksimal 1 saksi)
       if (role === 'saksi') {
         if (!tps_id) {
           throw new Error('Pilih TPS untuk saksi terlebih dahulu.');
         }
 
-        // Cek langsung ke database agar tidak terjadi saksi ganda di 1 TPS
         const { data: saksiDuplikat, error: cekErr } = await supabase
           .from('users_tim')
           .select('id, nama_lengkap, email, aktif')
