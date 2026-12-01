@@ -8,6 +8,33 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function bukaJendelaPrint(htmlPrint) {
+  const winPrint = window.open('', '_blank');
+  if (winPrint) {
+    winPrint.document.open();
+    winPrint.document.write(htmlPrint);
+    winPrint.document.close();
+  } else {
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(htmlPrint);
+    doc.close();
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(() => iframe.remove(), 2000);
+    }, 400);
+  }
+}
+
 export async function render(container, profil = {}) {
   const isSuper = profil?.role === 'super_admin';
   const isAdminDesa = profil?.role === 'admin_desa';
@@ -87,6 +114,11 @@ export async function render(container, profil = {}) {
         background: #1e3a8a;
         border-color: #1e3a8a;
         color: #ffffff;
+      }
+      .btn-wil-mini.print-desa {
+        background: #ecfdf5;
+        border-color: #6ee7b7;
+        color: #065f46;
       }
       .btn-wil-mini.danger {
         color: #dc2626;
@@ -340,7 +372,7 @@ export async function render(container, profil = {}) {
     <div class="card">
       <h2>${isAdminDesa ? 'Wilayah & TPS Desa Tugas' : 'Daftar Wilayah & TPS'}</h2>
       <div style="font-size:11.5px; color:#64748b; margin-bottom:10px;">
-        💡 TPS berwarna <strong style="color:#059669;">hijau</strong> sudah memiliki suara masuk — ketuk untuk melihat rincian & print.
+        💡 TPS berwarna <strong style="color:#059669;">hijau</strong> sudah memiliki suara masuk — ketuk untuk lihat rincian atau tekan <strong>Print Desa</strong> untuk rekap seluruh TPS.
       </div>
       <div id="listWilayah">Memuat data wilayah...</div>
     </div>
@@ -482,6 +514,223 @@ export async function render(container, profil = {}) {
 
     bukaModal('modalTps');
     document.getElementById('inputNomorTps').focus();
+  }
+
+  function printRekapSatuDesa(desaObj, kecNama) {
+    const tpsSorted = [...(desaObj.tps || [])].sort((a, b) =>
+      a.nomor_tps.localeCompare(b.nomor_tps, undefined, { numeric: true })
+    );
+
+    if (tpsSorted.length === 0) {
+      return showMsg(`Belum ada TPS terdaftar di ${desaObj.nama_desa}.`, true);
+    }
+
+    let totalSah = 0;
+    let totalTidakSah = 0;
+    let jumlahTpsMasuk = 0;
+
+    const barisListHtml = tpsSorted.map(t => {
+      const suara = suaraByTpsId.get(String(t.id));
+      const noTps = escapeHtml(t.nomor_tps);
+
+      if (suara) {
+        const sah = Number(suara.suara_calon || 0);
+        const tidakSah = Number(suara.suara_tidak_sah || 0);
+        const sahFmt = String(sah).padStart(2, '0');
+        const tidakSahFmt = String(tidakSah).padStart(2, '0');
+        totalSah += sah;
+        totalTidakSah += tidakSah;
+        jumlahTpsMasuk += 1;
+
+        return `
+          <tr>
+            <td style="font-weight:700;">TPS ${noTps}</td>
+            <td><strong>TPS ${noTps} (${sahFmt} suara sah) (${tidakSahFmt} tidak sah)</strong></td>
+            <td style="text-align:right; font-weight:700;">${sah.toLocaleString('id-ID')}</td>
+            <td style="text-align:right;">${tidakSah.toLocaleString('id-ID')}</td>
+            <td style="text-align:right; font-weight:700;">${(sah + tidakSah).toLocaleString('id-ID')}</td>
+          </tr>
+        `;
+      }
+
+      return `
+        <tr>
+          <td style="font-weight:700; color:#64748b;">TPS ${noTps}</td>
+          <td style="color:#64748b;">TPS ${noTps} (00 suara sah) (00 tidak sah) — <em>Belum masuk</em></td>
+          <td style="text-align:right; color:#64748b;">0</td>
+          <td style="text-align:right; color:#64748b;">0</td>
+          <td style="text-align:right; color:#64748b;">0</td>
+        </tr>
+      `;
+    }).join('');
+
+    const totalKeseluruhan = totalSah + totalTidakSah;
+    const waktuCetak = new Date().toLocaleString('id-ID', {
+      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    const htmlPrint = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap Suara ${escapeHtml(desaObj.nama_desa)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+      background: #ffffff;
+    }
+    .toolbar-print {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .btn-act {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-print-now { background: #1e3a8a; color: #ffffff; }
+    .btn-close-win { background: #e2e8f0; color: #334155; }
+    .kop {
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .kop h1 {
+      margin: 0;
+      font-size: 18px;
+      color: #1e3a8a;
+      text-transform: uppercase;
+    }
+    .kop .sub {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 3px;
+    }
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th {
+      background: #1e3a8a;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    tfoot td {
+      background: #ecfdf5 !important;
+      color: #065f46;
+      font-weight: 800;
+      font-size: 13px;
+      border-top: 2px solid #10b981;
+    }
+    .total-box {
+      margin-top: 14px;
+      background: #ecfdf5;
+      border: 1.5px solid #10b981;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: #065f46;
+    }
+    .total-box div {
+      margin-bottom: 4px;
+    }
+    .total-box div:last-child {
+      margin-bottom: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    @media print {
+      .toolbar-print { display: none !important; }
+      body { padding: 0; }
+      th, tfoot td, .total-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar-print">
+    <button type="button" class="btn-act btn-print-now" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    <button type="button" class="btn-act btn-close-win" onclick="window.close()">Tutup</button>
+  </div>
+
+  <div class="kop">
+    <h1>REKAP PEROLEHAN SUARA — ${escapeHtml(desaObj.nama_desa)}</h1>
+    <div class="sub">${kecNama ? escapeHtml(kecNama) + ' • ' : ''}Dicetak pada ${escapeHtml(waktuCetak)}</div>
+  </div>
+
+  <div class="summary-strip">
+    <div><strong>Desa:</strong> ${escapeHtml(desaObj.nama_desa)}</div>
+    <div><strong>TPS Masuk:</strong> ${jumlahTpsMasuk} dari ${tpsSorted.length} TPS</div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:74px;">TPS</th>
+        <th>Rincian Perolehan Suara</th>
+        <th style="width:90px; text-align:right;">Suara Sah</th>
+        <th style="width:90px; text-align:right;">Tidak Sah</th>
+        <th style="width:95px; text-align:right;">Jumlah</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${barisListHtml}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">TOTAL SUARA ${escapeHtml(desaObj.nama_desa).toUpperCase()}</td>
+        <td style="text-align:right;">${totalSah.toLocaleString('id-ID')}</td>
+        <td style="text-align:right;">${totalTidakSah.toLocaleString('id-ID')}</td>
+        <td style="text-align:right;">${totalKeseluruhan.toLocaleString('id-ID')}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="total-box">
+    <div>Total Suara Sah: <strong>${totalSah.toLocaleString('id-ID')} suara</strong></div>
+    <div>Total Suara Tidak Sah: <strong>${totalTidakSah.toLocaleString('id-ID')} suara</strong></div>
+    <div>Jumlah Total Seluruh Suara: ${totalKeseluruhan.toLocaleString('id-ID')} suara</div>
+  </div>
+
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => window.print(), 300);
+    });
+  </script>
+</body>
+</html>`;
+
+    bukaJendelaPrint(htmlPrint);
   }
 
   function bukaPopupDetailSuara(tpsObj, desaObj, kecNama) {
@@ -702,30 +951,7 @@ export async function render(container, profil = {}) {
 </body>
 </html>`;
 
-    const winPrint = window.open('', '_blank');
-    if (winPrint) {
-      winPrint.document.open();
-      winPrint.document.write(htmlPrint);
-      winPrint.document.close();
-    } else {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      document.body.appendChild(iframe);
-      const doc = iframe.contentWindow.document;
-      doc.open();
-      doc.write(htmlPrint);
-      doc.close();
-      setTimeout(() => {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-        setTimeout(() => iframe.remove(), 2000);
-      }, 400);
-    }
+    bukaJendelaPrint(htmlPrint);
   });
 
   if (isAdminDesa) {
@@ -873,6 +1099,9 @@ export async function render(container, profil = {}) {
           <button type="button" class="btn-wil-mini" data-open-tps="${d.id}" data-nama-desa="${d.nama_desa}" data-kec-id="${k.id}">
             + TPS
           </button>
+          <button type="button" class="btn-wil-mini print-desa" data-print-desa="${d.id}" data-kec-nama="${escapeHtml(k.nama_kecamatan)}">
+            🖨️ Print Desa
+          </button>
           ${!isAdminDesa ? `
             <button type="button" class="btn-wil-mini danger" data-hapus-desa="${d.id}" data-nama-desa="${d.nama_desa}" data-kec-id="${k.id}">
               Hapus
@@ -935,6 +1164,18 @@ export async function render(container, profil = {}) {
         `;
       }).join('');
     }
+
+    // Print rekap seluruh TPS dalam satu desa
+    listEl.querySelectorAll('[data-print-desa]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const desaId = parseInt(btn.dataset.printDesa, 10);
+        const kecNama = btn.dataset.kecNama || '';
+        const desaObj = daftarDesa.find(d => d.id === desaId);
+        if (desaObj) {
+          printRekapSatuDesa(desaObj, kecNama);
+        }
+      });
+    });
 
     // Klik chip TPS yang sudah ada suara -> buka Pop-up Detail Suara & Print
     listEl.querySelectorAll('[data-open-detail-tps]').forEach(chip => {
