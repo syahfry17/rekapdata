@@ -223,7 +223,7 @@ export async function render(container, profil) {
             </div>
             <div class="form-group">
               <label>Nomor TPS</label>
-              <input type="text" id="inputNomorTps" placeholder="Contoh: 001" required />
+              <input type="text" id="inputNomorTps" placeholder="Contoh: 01" required />
             </div>
             <button type="submit" class="btn-primary" style="background:#047857;">Simpan TPS</button>
           </form>
@@ -231,7 +231,7 @@ export async function render(container, profil) {
       </div>
     ` : ''}
 
-    <!-- MODAL KARTU KONTROL DETAIL TPS (OPSI 1 + CETAK LAPORAN) -->
+    <!-- MODAL KARTU KONTROL DETAIL TPS -->
     <div id="boxDetailTps" class="wilayah-modal-backdrop" style="display:none; position:fixed; inset:0; z-index:60; background:rgba(15, 23, 42, 0.58); padding:16px; overflow-y:auto; align-items:center; justify-content:center;">
       <div class="card wilayah-modal-box" style="width:100%; max-width:450px; margin:auto; position:relative; box-shadow:0 20px 40px rgba(15, 23, 42, 0.3);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:12px;">
@@ -273,9 +273,34 @@ export async function render(container, profil) {
   function showMsg(text, ok = true) {
     msgEl.textContent = text;
     msgEl.className = `msg ${ok ? 'ok' : 'err'}`;
+    msgEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     setTimeout(() => {
       msgEl.className = 'msg';
-    }, 3500);
+    }, 4000);
+  }
+
+  // Normalisasi nomor TPS agar "1", "01", "001", "tps 01" terdeteksi sama
+  function normalisasiNomorTps(raw) {
+    const clean = String(raw || '').trim().replace(/^tps\s*/i, '').toUpperCase();
+    if (/^\d+$/.test(clean)) {
+      return String(parseInt(clean, 10));
+    }
+    return clean;
+  }
+
+  // Cek apakah nomor TPS sudah ada di desa yang sama
+  function cekTpsSudahAda(desaId, nomorInput, excludeTpsId = null) {
+    const targetNorm = normalisasiNomorTps(nomorInput);
+    if (!targetNorm) return null;
+
+    for (const t of cacheTpsMap.values()) {
+      if (String(t.desa_id) !== String(desaId)) continue;
+      if (excludeTpsId && String(t.id) === String(excludeTpsId)) continue;
+      if (normalisasiNomorTps(t.nomor_tps) === targetNorm) {
+        return t;
+      }
+    }
+    return null;
   }
 
   function toggleBox(targetId) {
@@ -536,6 +561,13 @@ export async function render(container, profil) {
       detailTpsBody.querySelector('#btnSimpanEditTps')?.addEventListener('click', async () => {
         const nomorBaru = detailTpsBody.querySelector('#inputEditNomorTps')?.value.trim();
         if (!nomorBaru) return;
+
+        const duplikat = cekTpsSudahAda(tpsObj.desa_id, nomorBaru, tpsObj.id);
+        if (duplikat) {
+          tutupModalDetailTps();
+          return showMsg(`DITOLAK: TPS ${duplikat.nomor_tps} sudah terdaftar di ${desaObj?.nama_desa || 'desa ini'}!`, false);
+        }
+
         const btn = detailTpsBody.querySelector('#btnSimpanEditTps');
         btn.disabled = true;
         btn.textContent = 'Menyimpan...';
@@ -639,12 +671,20 @@ export async function render(container, profil) {
       const nomor_tps = container.querySelector('#inputNomorTps').value.trim();
       if (!desa_id || !nomor_tps) return;
 
+      const desaObj = cacheDesaMap.get(String(desa_id));
+      const duplikat = cekTpsSudahAda(desa_id, nomor_tps);
+      if (duplikat) {
+        toggleBox('');
+        return showMsg(`DITOLAK: TPS ${duplikat.nomor_tps} sudah terdaftar di ${desaObj?.nama_desa || 'desa ini'}!`, false);
+      }
+
       const { error } = await supabase.from('tps').insert({ desa_id, nomor_tps });
       if (error) return showMsg(`Gagal menambah TPS: ${error.message}`, false);
 
+      if (desaObj?.kecamatan_id) openKecIds.add(String(desaObj.kecamatan_id));
       container.querySelector('#inputNomorTps').value = '';
       toggleBox('');
-      showMsg('TPS berhasil ditambahkan.');
+      showMsg(`TPS ${nomor_tps} berhasil ditambahkan ke ${desaObj?.nama_desa || 'desa'}.`);
       await loadWilayah();
     });
   }
@@ -854,13 +894,20 @@ export async function render(container, profil) {
       btn.addEventListener('click', async () => {
         const nomor = prompt(`Masukkan Nomor TPS baru untuk ${btn.dataset.desaNama}:`, '');
         if (!nomor || !nomor.trim()) return;
+
+        const nomorBersih = nomor.trim();
+        const duplikat = cekTpsSudahAda(btn.dataset.desaId, nomorBersih);
+        if (duplikat) {
+          return showMsg(`DITOLAK: TPS ${duplikat.nomor_tps} sudah terdaftar di ${btn.dataset.desaNama}!`, false);
+        }
+
         const { error } = await supabase.from('tps').insert({
           desa_id: btn.dataset.desaId,
-          nomor_tps: nomor.trim()
+          nomor_tps: nomorBersih
         });
         if (error) return showMsg(`Gagal menambah TPS: ${error.message}`, false);
         openKecIds.add(String(btn.dataset.kecId));
-        showMsg(`TPS ${nomor.trim()} berhasil ditambahkan.`);
+        showMsg(`TPS ${nomorBersih} berhasil ditambahkan ke ${btn.dataset.desaNama}.`);
         await loadWilayah();
       });
     });
