@@ -248,6 +248,12 @@ export async function render(container, profil) {
         transform: scale(0.98);
       }
 
+      .btn-hapus-suara {
+        color: #dc2626 !important;
+        border-color: #fecaca !important;
+        background: #fef2f2 !important;
+      }
+
       /* Gaya Modal Pop-up Suara TPS */
       .modal-suara-bg {
         position: fixed;
@@ -310,6 +316,18 @@ export async function render(container, profil) {
         margin-top: 6px;
         margin-bottom: 8px;
       }
+      .suara-btn-delete-modal {
+        width: 100%;
+        padding: 11px;
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 10px;
+      }
     </style>
 
     <div id="msgSuara" class="msg"></div>
@@ -370,6 +388,7 @@ export async function render(container, profil) {
 
           <button type="button" class="suara-btn-cancel" id="batalModalSuara">Batal</button>
           <button type="submit" class="btn-primary" id="btnSimpanSuara">Kirim Hasil Suara TPS</button>
+          ${canManage ? `<button type="button" class="suara-btn-delete-modal" id="btnHapusSuaraModal" style="display:none;">🗑️ Hapus Laporan Suara TPS Ini</button>` : ''}
         </form>
       </div>
     </div>
@@ -398,6 +417,7 @@ export async function render(container, profil) {
   const labelWajibC1 = document.getElementById('labelWajibC1');
   const inputCatatan = document.getElementById('suaraCatatan');
   const btnSimpan = document.getElementById('btnSimpanSuara');
+  const btnHapusModal = document.getElementById('btnHapusSuaraModal');
   const lockBanner = document.getElementById('lockBanner');
   const filterDesaEl = document.getElementById('filterDesaSuara');
 
@@ -433,6 +453,36 @@ export async function render(container, profil) {
       : '<option value="">-- Belum ada TPS --</option>';
   }
 
+  async function hapusDataSuaraTps(tpsId, labelTps, kecId = '', desaId = '') {
+    const yakin = confirm(
+      `Hapus laporan hasil suara untuk ${labelTps}?\n\n` +
+      `Angka suara dan lampiran C1 TPS ini akan dihapus dari sistem dan halaman Pantau Live.`
+    );
+    if (!yakin) return false;
+
+    const { error: delErr, count } = await supabase
+      .from('suara_tps')
+      .delete({ count: 'exact' })
+      .eq('tps_id', tpsId);
+
+    if (delErr) {
+      showMsg(`Gagal menghapus laporan suara: ${delErr.message}`, true);
+      return false;
+    }
+    if (count === 0) {
+      showMsg('Penghapusan ditolak oleh izin server (RLS).', true);
+      return false;
+    }
+
+    if (kecId) openedKecSuaraIds.add(`kec-${kecId}`);
+    if (desaId) openedDesaSuaraIds.add(`desa-${desaId}`);
+
+    showMsg(`Laporan hasil suara ${labelTps} berhasil dihapus.`);
+    await isiFormJikaSudahAda();
+    await muatLaporanSuara();
+    return true;
+  }
+
   async function isiFormJikaSudahAda() {
     const tpsId = parseInt(tpsEl.value, 10);
     existingRecord = null;
@@ -446,6 +496,7 @@ export async function render(container, profil) {
       inputFotoC1.required = true;
       labelWajibC1.textContent = '(Wajib)';
       lockBanner.style.display = 'none';
+      if (btnHapusModal) btnHapusModal.style.display = 'none';
       return;
     }
 
@@ -461,6 +512,7 @@ export async function render(container, profil) {
       inputCalon.value = existingRecord.suara_calon ?? 0;
       inputTidakSah.value = existingRecord.suara_tidak_sah ?? 0;
       inputCatatan.value = existingRecord.catatan || '';
+      if (btnHapusModal) btnHapusModal.style.display = 'block';
 
       if (existingRecord.foto_c1_url) {
         inputFotoC1.required = false;
@@ -516,6 +568,7 @@ export async function render(container, profil) {
       btnSimpan.style.display = 'block';
       btnSimpan.textContent = 'Kirim Hasil Suara TPS';
       lockBanner.style.display = 'none';
+      if (btnHapusModal) btnHapusModal.style.display = 'none';
     }
   }
 
@@ -556,6 +609,20 @@ export async function render(container, profil) {
 
   tpsEl.addEventListener('change', isiFormJikaSudahAda);
 
+  if (btnHapusModal) {
+    btnHapusModal.addEventListener('click', async () => {
+      const tpsId = parseInt(tpsEl.value, 10);
+      const desaId = parseInt(desaEl.value, 10);
+      if (!tpsId) return;
+      const nomorTpsText = tpsEl.options[tpsEl.selectedIndex]?.text || `TPS ${tpsId}`;
+      const desaObj = daftarDesa.find(d => d.id === desaId);
+      const label = `${nomorTpsText}${desaObj?.nama_desa ? ' (' + desaObj.nama_desa + ')' : ''}`;
+
+      const ok = await hapusDataSuaraTps(tpsId, label, desaObj?.kecamatan_id || '', desaId || '');
+      if (ok) tutupModalSuara();
+    });
+  }
+
   function renderKartuTpsSuara(item) {
     const isLocked = item.terkunci !== false;
     const badgeKunci = isLocked
@@ -564,18 +631,22 @@ export async function render(container, profil) {
 
     const kecIdVal = item.desa?.kecamatan_id || '';
     const desaIdVal = item.desa_id || '';
+    const labelTps = `TPS ${item.tps?.nomor_tps || '-'} (${item.desa?.nama_desa || 'Desa'})`;
 
     const tombolFotoC1 = item.foto_c1_url
       ? `<div><a href="${item.foto_c1_url}" target="_blank" rel="noopener noreferrer" class="btn-view-c1">🖼️ Lihat Foto C1</a></div>`
       : '';
 
     const aksiAdmin = canManage ? `
-      <div style="display:flex; gap:6px; margin-top:8px; width:100%;">
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; width:100%;">
         <button type="button" class="btn-mini btn-edit-suara" data-desa="${desaIdVal}" data-tps="${item.tps_id}" data-kec="${kecIdVal}">
           ✏️ Edit Angka
         </button>
         <button type="button" class="btn-mini btn-toggle-kunci" data-tps="${item.tps_id}" data-desa="${desaIdVal}" data-kec="${kecIdVal}" data-locked="${isLocked}">
-          ${isLocked ? '🔓 Buka Kunci Saksi' : '🔒 Kunci Kembali'}
+          ${isLocked ? '🔓 Buka Kunci' : '🔒 Kunci'}
+        </button>
+        <button type="button" class="btn-mini btn-hapus-suara" data-hapus-tps="${item.tps_id}" data-label="${labelTps}" data-desa="${desaIdVal}" data-kec="${kecIdVal}">
+          🗑️ Hapus
         </button>
       </div>` : '';
 
@@ -785,6 +856,13 @@ export async function render(container, profil) {
 
           await isiFormJikaSudahAda();
           await muatLaporanSuara();
+        });
+      });
+
+      listEl.querySelectorAll('.btn-hapus-suara').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const tpsId = parseInt(btn.dataset.hapusTps, 10);
+          await hapusDataSuaraTps(tpsId, btn.dataset.label, btn.dataset.kec, btn.dataset.desa);
         });
       });
     }
