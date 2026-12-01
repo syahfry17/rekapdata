@@ -265,8 +265,9 @@ export async function render(container, profil) {
           </div>
 
           <div class="form-group" id="wrapTps" style="display:none;">
-            <label>Tugas di TPS (Khusus Saksi)</label>
+            <label>Tugas di TPS (Khusus Saksi — 1 Saksi per TPS)</label>
             <select id="akunTps"></select>
+            <div id="infoSaksiTpsTerdaftar" style="font-size:11.5px; margin-top:5px;"></div>
           </div>
 
           <div class="form-group">
@@ -298,6 +299,7 @@ export async function render(container, profil) {
   const modalAkun = document.getElementById('modalBuatAkun');
   const bukaModalAkun = () => {
     modalAkun.classList.add('open');
+    if (roleEl.value === 'saksi') updateDropdownTps();
     document.getElementById('akunNama').focus();
   };
   const tutupModalAkun = () => modalAkun.classList.remove('open');
@@ -319,6 +321,7 @@ export async function render(container, profil) {
   const tpsEl = document.getElementById('akunTps');
   const wrapWilayah = document.getElementById('wrapWilayah');
   const wrapTps = document.getElementById('wrapTps');
+  const infoSaksiTpsEl = document.getElementById('infoSaksiTpsTerdaftar');
   const filterKecEl = document.getElementById('filterKecAkun');
 
   const labelRole = {
@@ -334,6 +337,34 @@ export async function render(container, profil) {
     pengepul: 3,
     saksi: 4
   };
+
+  function cariSaksiExisting(desaId, tpsId) {
+    if (!desaId || !tpsId) return null;
+    return semuaAkun.find(u =>
+      u.role === 'saksi' &&
+      String(u.desa_id) === String(desaId) &&
+      String(u.tps_id) === String(tpsId)
+    ) || null;
+  }
+
+  function perbaruiInfoStatusTps() {
+    if (!infoSaksiTpsEl || roleEl.value !== 'saksi') {
+      if (infoSaksiTpsEl) infoSaksiTpsEl.innerHTML = '';
+      return;
+    }
+
+    const desaId = parseInt(desaEl.value, 10);
+    const tpsId = parseInt(tpsEl.value, 10);
+    const saksiAda = cariSaksiExisting(desaId, tpsId);
+
+    if (saksiAda) {
+      infoSaksiTpsEl.innerHTML = `<span style="color:#dc2626; font-weight:700;">⚠️ TPS ini sudah memiliki saksi: ${saksiAda.nama_lengkap} (${saksiAda.aktif ? 'Aktif' : 'Nonaktif'}). Tidak bisa membuat saksi ganda.</span>`;
+    } else if (tpsId) {
+      infoSaksiTpsEl.innerHTML = `<span style="color:#059669; font-weight:600;">✅ Slot saksi untuk TPS ini masih kosong.</span>`;
+    } else {
+      infoSaksiTpsEl.innerHTML = '';
+    }
+  }
 
   function updateDropdownDesa() {
     const kecId = kecEl.value;
@@ -352,9 +383,16 @@ export async function render(container, profil) {
     const desaId = parseInt(desaEl.value, 10);
     const desa = semuaDesa.find(d => d.id === desaId);
     const daftarTps = (desa?.tps || []).sort((a, b) => a.nomor_tps.localeCompare(b.nomor_tps));
+
     tpsEl.innerHTML = daftarTps.length > 0
-      ? daftarTps.map(t => `<option value="${t.id}">TPS ${t.nomor_tps}</option>`).join('')
+      ? daftarTps.map(t => {
+          const saksiAda = cariSaksiExisting(desaId, t.id);
+          const labelTerisi = saksiAda ? ` — (Sudah ada saksi: ${saksiAda.nama_lengkap})` : '';
+          return `<option value="${t.id}">TPS ${t.nomor_tps}${labelTerisi}</option>`;
+        }).join('')
       : '<option value="">-- Belum ada TPS di desa ini --</option>';
+
+    perbaruiInfoStatusTps();
   }
 
   roleEl.addEventListener('change', () => {
@@ -366,6 +404,7 @@ export async function render(container, profil) {
 
   kecEl.addEventListener('change', updateDropdownDesa);
   desaEl.addEventListener('change', updateDropdownTps);
+  tpsEl.addEventListener('change', perbaruiInfoStatusTps);
 
   async function muatData() {
     const [{ data: dKec }, { data: dDesa }, { data: dUsers, error }] = await Promise.all([
@@ -584,7 +623,7 @@ export async function render(container, profil) {
     e.preventDefault();
     const btn = document.getElementById('btnBuatAkun');
     btn.disabled = true;
-    btn.textContent = 'MENDAFTARKAN AKUN...';
+    btn.textContent = 'MEMERIKSA & MENDAFTARKAN...';
 
     const nama_lengkap = document.getElementById('akunNama').value.trim();
     const no_hp = document.getElementById('akunHp').value.trim();
@@ -598,8 +637,31 @@ export async function render(container, profil) {
       if (role !== 'super_admin' && !desa_id) {
         throw new Error('Pilih desa terlebih dahulu.');
       }
-      if (role === 'saksi' && !tps_id) {
-        throw new Error('Pilih TPS untuk saksi terlebih dahulu.');
+      if (role === 'saksi') {
+        if (!tps_id) {
+          throw new Error('Pilih TPS untuk saksi terlebih dahulu.');
+        }
+
+        // Cek langsung ke database agar tidak terjadi saksi ganda di 1 TPS
+        const { data: saksiDuplikat, error: cekErr } = await supabase
+          .from('users_tim')
+          .select('id, nama_lengkap, email, aktif')
+          .eq('role', 'saksi')
+          .eq('desa_id', desa_id)
+          .eq('tps_id', tps_id)
+          .limit(1)
+          .maybeSingle();
+
+        if (cekErr) throw cekErr;
+
+        if (saksiDuplikat) {
+          const desaObj = semuaDesa.find(d => d.id === desa_id);
+          const tpsObj = (desaObj?.tps || []).find(t => t.id === tps_id);
+          const labelLokasi = `TPS ${tpsObj?.nomor_tps || tps_id} (${desaObj?.nama_desa || 'desa ini'})`;
+          throw new Error(
+            `DITOLAK: ${labelLokasi} sudah memiliki akun saksi terdaftar atas nama "${saksiDuplikat.nama_lengkap}". Hapus akun saksi lama terlebih dahulu jika ingin menggantinya.`
+          );
+        }
       }
 
       const { data: authData, error: authErr } = await authCreator.auth.signUp({ email, password });
@@ -631,7 +693,7 @@ export async function render(container, profil) {
       showMsg(`Akun ${nama_lengkap} (${email} | Sandi: ${password}) berhasil dibuat!`);
       await muatData();
     } catch (err) {
-      showMsg(`Gagal: ${err.message}`, true);
+      showMsg(err.message.startsWith('DITOLAK:') ? err.message : `Gagal: ${err.message}`, true);
       tutupModalAkun();
     } finally {
       btn.disabled = false;
