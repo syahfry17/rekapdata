@@ -795,7 +795,7 @@
       });
     }
 
-    function bangunDaftarNotifikasi(selectedKecId, desaMap, kecMap, tpsMap) {
+    function bangunDaftarNotifikasi(selectedKecId, desaMap, kecMap, tpsMap, userMap) {
       const events = [];
 
       const labelRole = {
@@ -817,16 +817,25 @@
         const suaraCalon = Number(s.suara_calon || 0);
         const suaraTidakSah = Number(s.suara_tidak_sah || 0);
 
+        const idPenginput = s.diinput_oleh || s.input_oleh || s.saksi_id || s.user_id || s.created_by;
+        const userPenginput = idPenginput ? userMap.get(idPenginput) : null;
+        const namaSaksi = userPenginput?.nama_lengkap || '';
+
+        const lines = [
+          `Kecamatan: <strong>${escapeHtml(namaKec)}</strong>`,
+          `Desa: <strong>${escapeHtml(namaDesa)}</strong> • <strong>TPS ${escapeHtml(nomorTps)}</strong>`,
+          `Jumlah Masuk: <span class="ticker-highlight-val">${suaraCalon.toLocaleString('id-ID')} Suara</span> (Tidak sah: ${suaraTidakSah.toLocaleString('id-ID')})`
+        ];
+        if (namaSaksi) {
+          lines.push(`Saksi TPS: <strong>${escapeHtml(namaSaksi)}</strong>`);
+        }
+
         events.push({
           key: `suara-${s.id || s.tps_id}-${waktu || ''}`,
           jenis: 'suara',
           badgeText: '🗳️ SUARA TPS MASUK',
           waktu,
-          lines: [
-            `Kecamatan: <strong>${escapeHtml(namaKec)}</strong>`,
-            `Desa: <strong>${escapeHtml(namaDesa)}</strong> • <strong>TPS ${escapeHtml(nomorTps)}</strong>`,
-            `Jumlah Masuk: <span class="ticker-highlight-val">${suaraCalon.toLocaleString('id-ID')} Suara</span> (Tidak sah: ${suaraTidakSah.toLocaleString('id-ID')})`
-          ]
+          lines
         });
       });
 
@@ -867,16 +876,27 @@
         const nomorTps = tpsMap.get(r.tps_id)?.nomor_tps || '';
         const lokasiDetail = nomorTps ? `${escapeHtml(namaDesa)} • TPS ${escapeHtml(nomorTps)}` : escapeHtml(namaDesa);
 
+        const idPengepul = r.pengepul_id || r.diinput_oleh || r.input_oleh || r.user_id || r.created_by;
+        const userPengepul = idPengepul ? userMap.get(idPengepul) : null;
+        const namaPengepul = userPengepul?.nama_lengkap || '';
+
+        const lines = [
+          `Kecamatan: <strong>${escapeHtml(namaKec)}</strong>`,
+          `Desa: <strong>${lokasiDetail}</strong>`
+        ];
+
+        if (namaPengepul) {
+          lines.push(`Pengepul KTP: <strong>${escapeHtml(namaPengepul)}</strong> (<span class="ticker-highlight-val">+1 KTP</span>)`);
+        } else {
+          lines.push(`Keterangan: <span class="ticker-highlight-val">+1 Data KTP Terverifikasi</span>`);
+        }
+
         events.push({
           key: `ktp-${r.id}`,
           jenis: 'ktp',
           badgeText: '🪪 DUKUNGAN KTP MASUK',
           waktu: r.created_at,
-          lines: [
-            `Kecamatan: <strong>${escapeHtml(namaKec)}</strong>`,
-            `Desa: <strong>${lokasiDetail}</strong>`,
-            `Keterangan: <span class="ticker-highlight-val">+1 Data KTP Terverifikasi</span>`
-          ]
+          lines
         });
       });
 
@@ -1012,6 +1032,7 @@
 
       const kecNameMap = new Map(cacheKec.map(k => [k.id, k.nama_kecamatan]));
       const tpsMap = new Map(cacheTpsList.map(t => [t.id, t]));
+      const userMap = new Map(cacheTimList.map(u => [u.id, u]));
 
       const desaToKec = new Map();
       allUniqueDesa.forEach(d => {
@@ -1061,7 +1082,7 @@
       document.getElementById('subTimInfo').textContent = `Admin: ${jmlAdmin} • KTP: ${jmlPengepul} • Saksi: ${jmlSaksi}`;
 
       // 1B. Update Kartu Notifikasi Live
-      bangunDaftarNotifikasi(selectedKecId, uniqueDesaMap, kecNameMap, tpsMap);
+      bangunDaftarNotifikasi(selectedKecId, uniqueDesaMap, kecNameMap, tpsMap, userMap);
 
       // 2. Render Peringkat Batang Horizontal Lurus
       const rankListEl = document.getElementById('rankWilayahList');
@@ -1256,9 +1277,9 @@
           supabase.from('kecamatan').select('id, nama_kecamatan').order('nama_kecamatan', { ascending: true }),
           supabase.from('desa').select('id, nama_desa, kecamatan_id, target_ktp').order('nama_desa', { ascending: true }),
           supabase.from('tps').select('id, desa_id, nomor_tps'),
-          supabase.from('data_ktp').select('id, desa_id, tps_id, created_at, desa(kecamatan_id)').limit(20000),
-          supabase.from('suara_tps').select('id, desa_id, tps_id, suara_calon, suara_tidak_sah, created_at, updated_at, desa(nama_desa, kecamatan_id), tps(nomor_tps)'),
-          supabase.from('users_tim').select('id, nama_lengkap, desa_id, tps_id, role, created_at, tps(nomor_tps)').eq('aktif', true)
+          supabase.from('data_ktp').select('*, desa(kecamatan_id)').limit(20000),
+          supabase.from('suara_tps').select('*, desa(nama_desa, kecamatan_id), tps(nomor_tps)'),
+          supabase.from('users_tim').select('id, nama_lengkap, desa_id, tps_id, role, created_at, tps(nomor_tps)')
         ]);
 
         if (errKec || errDesa || errTps || errKtp || errSuara) {
