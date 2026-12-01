@@ -602,7 +602,7 @@ export async function render(container, profil) {
             <div class="ktp-progress-fill" id="barTargetPengepul" style="width:0%;"></div>
           </div>
           <div style="font-size:11px; color:#475569; margin-top:5px;" id="sisaTargetPengepul">
-            Menunggu target dari Super Admin
+            Menunggu target dari Admin
           </div>
         </div>
 
@@ -1012,7 +1012,7 @@ export async function render(container, profil) {
       if (elLabelTarget) elLabelTarget.textContent = '🎯 Target KTP: Belum diatur';
       if (elPersenTarget) elPersenTarget.textContent = '-';
       if (elBarTarget) elBarTarget.style.width = '0%';
-      if (elSisaTarget) elSisaTarget.textContent = 'Belum ada angka target dari Super Admin';
+      if (elSisaTarget) elSisaTarget.textContent = 'Belum ada angka target dari Admin';
     }
   }
 
@@ -1089,13 +1089,16 @@ export async function render(container, profil) {
               const labelCapaian = punyaTarget
                 ? `${item.total} / ${item.target} KTP (${persen}%)`
                 : `${item.total} KTP`;
+              const teksTarget = punyaTarget
+                ? `<strong style="color:#1e3a8a;">${item.target.toLocaleString('id-ID')} KTP</strong>`
+                : `<span style="color:#94a3b8;">Belum diatur</span>`;
 
               return `
                 <div class="admin-rekap-row ${isSelected ? 'selected' : ''}" data-select-penginput="${item.id}">
                   <div class="admin-rekap-top">
                     <div style="flex:1;">
                       <div class="admin-rekap-name">${item.nama}</div>
-                      <div class="admin-rekap-meta">pengepul${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
+                      <div class="admin-rekap-meta">Target: ${teksTarget}${item.email ? ' • ' + item.email : ''} • ${item.adaTps} ada TPS</div>
                     </div>
                     <div class="admin-rekap-actions">
                       <div class="admin-rekap-count ${tercapai ? 'done' : ''}">${labelCapaian}</div>
@@ -1262,16 +1265,22 @@ export async function render(container, profil) {
     btn.disabled = true;
     btn.textContent = 'Menyimpan target...';
 
-    const { error } = await supabase
+    const { error, count } = await supabase
       .from('users_tim')
-      .update({ target_ktp: angkaTarget })
+      .update({ target_ktp: angkaTarget }, { count: 'exact' })
       .eq('id', userId);
 
     btn.disabled = false;
     btn.textContent = 'Simpan Target KTP';
 
     if (error) {
+      tutupModalTarget();
       return showMsg(`Gagal menyimpan target: ${error.message}`, true);
+    }
+
+    if (count === 0) {
+      tutupModalTarget();
+      return showMsg('Target gagal tersimpan! Izin UPDATE tabel users_tim diblokir oleh RLS Supabase.', true);
     }
 
     const pengepulObj = daftarPengepul.find(u => String(u.id) === String(userId));
@@ -1282,7 +1291,7 @@ export async function render(container, profil) {
 
     tutupModalTarget();
     await muatDaftarPengepul();
-    showMsg(`Target KTP berhasil diperbarui menjadi ${angkaTarget.toLocaleString('id-ID')} KTP.`);
+    showMsg(`Target KTP ${pengepulObj?.nama_lengkap || 'pengepul'} berhasil disimpan: ${angkaTarget.toLocaleString('id-ID')} KTP.`);
     await muatKtp();
   });
 
