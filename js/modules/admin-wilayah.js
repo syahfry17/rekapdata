@@ -1,11 +1,35 @@
 import { supabase } from '../config.js';
 
-export async function render(container) {
+export async function render(container, profil) {
+  const isSuper = profil?.role === 'super_admin';
+  const isAdminDesa = profil?.role === 'admin_desa';
+  const myDesaId = profil?.desa_id ? String(profil.desa_id) : '';
+
+  if (!isSuper && !isAdminDesa) {
+    container.innerHTML = `
+      <div class="card">
+        <h2>Akses Dibatasi</h2>
+        <p style="font-size:13px; color:#64748b;">Anda tidak memiliki izin untuk mengelola wilayah & TPS.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (isAdminDesa && !myDesaId) {
+    container.innerHTML = `
+      <div class="card">
+        <h2>Desa Belum Ditentukan</h2>
+        <p style="font-size:13px; color:#64748b;">Akun Admin Desa Anda belum terhubung ke desa mana pun. Hubungi Super Admin.</p>
+      </div>
+    `;
+    return;
+  }
+
   container.innerHTML = `
     <style>
       .wil-actions-top {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: ${isSuper ? '1fr 1fr' : '1fr'};
         gap: 8px;
         margin-bottom: 14px;
       }
@@ -203,57 +227,65 @@ export async function render(container) {
 
     <div id="msgWilayah" class="msg"></div>
 
-    <div class="wil-actions-top">
-      <button type="button" class="btn-open-wil" id="btnOpenTambahKec">+ Tambah Kecamatan</button>
-      <button type="button" class="btn-open-wil sec" id="btnOpenTambahDesa">+ Tambah Desa</button>
-    </div>
+    ${isSuper ? `
+      <div class="wil-actions-top">
+        <button type="button" class="btn-open-wil" id="btnOpenTambahKec">+ Tambah Kecamatan</button>
+        <button type="button" class="btn-open-wil sec" id="btnOpenTambahDesa">+ Tambah Desa</button>
+      </div>
+    ` : `
+      <div class="wil-actions-top">
+        <button type="button" class="btn-open-wil" id="btnOpenTambahTpsDesa">+ Tambah TPS di Desa Saya</button>
+      </div>
+    `}
 
     <div class="card">
-      <h2>Daftar Wilayah & TPS</h2>
+      <h2>${isSuper ? 'Daftar Wilayah & TPS' : 'Wilayah & TPS Desa Tugas'}</h2>
       <div id="listWilayah">Memuat data wilayah...</div>
     </div>
 
-    <!-- MODAL TAMBAH KECAMATAN -->
-    <div class="wil-modal-bg" id="modalKec">
-      <div class="wil-modal-box">
-        <div class="wil-modal-head">
-          <h3>Tambah Kecamatan Baru</h3>
-          <button type="button" class="wil-modal-close" data-close-modal="modalKec">×</button>
-        </div>
-        <form id="formTambahKec">
-          <div class="form-group">
-            <label>Nama Kecamatan</label>
-            <input type="text" id="inputNamaKec" placeholder="Contoh: Kecamatan Bilah Hilir" required />
+    ${isSuper ? `
+      <!-- MODAL TAMBAH KECAMATAN -->
+      <div class="wil-modal-bg" id="modalKec">
+        <div class="wil-modal-box">
+          <div class="wil-modal-head">
+            <h3>Tambah Kecamatan Baru</h3>
+            <button type="button" class="wil-modal-close" data-close-modal="modalKec">×</button>
           </div>
-          <button type="submit" class="btn-primary" style="width:100%;">SIMPAN KECAMATAN</button>
-        </form>
+          <form id="formTambahKec">
+            <div class="form-group">
+              <label>Nama Kecamatan</label>
+              <input type="text" id="inputNamaKec" placeholder="Contoh: Kecamatan Bilah Hilir" required />
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%;">SIMPAN KECAMATAN</button>
+          </form>
+        </div>
       </div>
-    </div>
 
-    <!-- MODAL TAMBAH DESA -->
-    <div class="wil-modal-bg" id="modalDesa">
-      <div class="wil-modal-box">
-        <div class="wil-modal-head">
-          <h3>Tambah Desa / Kelurahan</h3>
-          <button type="button" class="wil-modal-close" data-close-modal="modalDesa">×</button>
+      <!-- MODAL TAMBAH DESA -->
+      <div class="wil-modal-bg" id="modalDesa">
+        <div class="wil-modal-box">
+          <div class="wil-modal-head">
+            <h3>Tambah Desa / Kelurahan</h3>
+            <button type="button" class="wil-modal-close" data-close-modal="modalDesa">×</button>
+          </div>
+          <form id="formTambahDesa">
+            <div class="form-group">
+              <label>Pilih Kecamatan</label>
+              <select id="selectKecDesa" required></select>
+            </div>
+            <div class="form-group">
+              <label>Nama Desa / Kelurahan</label>
+              <input type="text" id="inputNamaDesa" placeholder="Contoh: Desa Kampung Bilah" required />
+            </div>
+            <div class="form-group">
+              <label>Target KTP Desa</label>
+              <input type="number" id="inputTargetDesa" value="100" min="0" required />
+            </div>
+            <button type="submit" class="btn-primary" style="width:100%;">SIMPAN DESA</button>
+          </form>
         </div>
-        <form id="formTambahDesa">
-          <div class="form-group">
-            <label>Pilih Kecamatan</label>
-            <select id="selectKecDesa" required></select>
-          </div>
-          <div class="form-group">
-            <label>Nama Desa / Kelurahan</label>
-            <input type="text" id="inputNamaDesa" placeholder="Contoh: Desa Kampung Bilah" required />
-          </div>
-          <div class="form-group">
-            <label>Target KTP Desa</label>
-            <input type="number" id="inputTargetDesa" value="100" min="0" required />
-          </div>
-          <button type="submit" class="btn-primary" style="width:100%;">SIMPAN DESA</button>
-        </form>
       </div>
-    </div>
+    ` : ''}
 
     <!-- MODAL TAMBAH TPS (ANTI DOBEL) -->
     <div class="wil-modal-bg" id="modalTps">
@@ -288,7 +320,6 @@ export async function render(container) {
   let daftarDesa = [];
   const openedKecIds = new Set();
 
-  // Normalisasi input nomor TPS: "1" -> "01", "tps 01" -> "01"
   function normalisasiNomorTps(raw) {
     let bersih = String(raw || '')
       .trim()
@@ -316,24 +347,56 @@ export async function render(container) {
     });
   });
 
-  document.getElementById('btnOpenTambahKec').addEventListener('click', () => {
-    document.getElementById('inputNamaKec').value = '';
-    bukaModal('modalKec');
-    document.getElementById('inputNamaKec').focus();
-  });
+  function bukaModalTambahTpsUntukDesa(desaObj) {
+    if (!desaObj) return;
+    const tpsExisting = (desaObj.tps || [])
+      .map(t => t.nomor_tps)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-  document.getElementById('btnOpenTambahDesa').addEventListener('click', () => {
-    if (daftarKecamatan.length === 0) {
-      return showMsg('Tambahkan Kecamatan terlebih dahulu sebelum menambah Desa.', true);
-    }
-    document.getElementById('inputNamaDesa').value = '';
-    document.getElementById('inputTargetDesa').value = '100';
-    bukaModal('modalDesa');
-    document.getElementById('inputNamaDesa').focus();
-  });
+    document.getElementById('tpsDesaId').value = desaObj.id;
+    document.getElementById('tpsKecId').value = desaObj.kecamatan_id || '';
+    document.getElementById('judulModalTps').textContent = `Tambah TPS — ${desaObj.nama_desa}`;
+    document.getElementById('infoTpsSudahAda').innerHTML =
+      tpsExisting.length > 0
+        ? `TPS sudah terdaftar: <strong>${tpsExisting.map(n => 'TPS ' + n).join(', ')}</strong>`
+        : `Belum ada TPS terdaftar di ${desaObj.nama_desa}.`;
+
+    document.getElementById('inputNomorTps').value = '';
+    document.getElementById('peringatanTpsKembar').innerHTML = '';
+    document.getElementById('btnSimpanTps').disabled = false;
+
+    bukaModal('modalTps');
+    document.getElementById('inputNomorTps').focus();
+  }
+
+  if (isSuper) {
+    document.getElementById('btnOpenTambahKec')?.addEventListener('click', () => {
+      document.getElementById('inputNamaKec').value = '';
+      bukaModal('modalKec');
+      document.getElementById('inputNamaKec').focus();
+    });
+
+    document.getElementById('btnOpenTambahDesa')?.addEventListener('click', () => {
+      if (daftarKecamatan.length === 0) {
+        return showMsg('Tambahkan Kecamatan terlebih dahulu sebelum menambah Desa.', true);
+      }
+      document.getElementById('inputNamaDesa').value = '';
+      document.getElementById('inputTargetDesa').value = '100';
+      bukaModal('modalDesa');
+      document.getElementById('inputNamaDesa').focus();
+    });
+  } else {
+    document.getElementById('btnOpenTambahTpsDesa')?.addEventListener('click', () => {
+      const desaSaya = daftarDesa.find(d => String(d.id) === myDesaId);
+      if (!desaSaya) {
+        return showMsg('Data desa tugas Anda tidak ditemukan.', true);
+      }
+      bukaModalTambahTpsUntukDesa(desaSaya);
+    });
+  }
 
   function cekRealtimeTpsKembar() {
-    const desaId = parseInt(document.getElementById('tpsDesaId').value, 10);
+    const desaId = String(document.getElementById('tpsDesaId').value);
     const nomorNorm = normalisasiNomorTps(document.getElementById('inputNomorTps').value);
     const warnEl = document.getElementById('peringatanTpsKembar');
     const btnSimpan = document.getElementById('btnSimpanTps');
@@ -344,7 +407,7 @@ export async function render(container) {
       return;
     }
 
-    const desaObj = daftarDesa.find(d => d.id === desaId);
+    const desaObj = daftarDesa.find(d => String(d.id) === desaId);
     const sudahAda = (desaObj?.tps || []).some(
       t => normalisasiNomorTps(t.nomor_tps) === nomorNorm
     );
@@ -361,33 +424,114 @@ export async function render(container) {
   document.getElementById('inputNomorTps').addEventListener('input', cekRealtimeTpsKembar);
 
   async function muatWilayah() {
-    const [{ data: dKec, error: eKec }, { data: dDesa, error: eDesa }] = await Promise.all([
-      supabase.from('kecamatan').select('*').order('nama_kecamatan', { ascending: true }),
-      supabase.from('desa').select('*, tps(id, nomor_tps)').order('nama_desa', { ascending: true })
-    ]);
+    if (isSuper) {
+      const [{ data: dKec, error: eKec }, { data: dDesa, error: eDesa }] = await Promise.all([
+        supabase.from('kecamatan').select('*').order('nama_kecamatan', { ascending: true }),
+        supabase.from('desa').select('*, tps(id, nomor_tps)').order('nama_desa', { ascending: true })
+      ]);
 
-    if (eKec || eDesa) {
-      showMsg(`Gagal memuat wilayah: ${(eKec || eDesa).message}`, true);
-      return;
-    }
+      if (eKec || eDesa) {
+        showMsg(`Gagal memuat wilayah: ${(eKec || eDesa).message}`, true);
+        return;
+      }
 
-    daftarKecamatan = dKec || [];
-    daftarDesa = dDesa || [];
+      daftarKecamatan = dKec || [];
+      daftarDesa = dDesa || [];
 
-    const selectKec = document.getElementById('selectKecDesa');
-    const prevKec = selectKec.value;
-    selectKec.innerHTML = daftarKecamatan
-      .map(k => `<option value="${k.id}">${k.nama_kecamatan}</option>`)
-      .join('');
-    if (prevKec && daftarKecamatan.some(k => String(k.id) === String(prevKec))) {
-      selectKec.value = prevKec;
+      const selectKec = document.getElementById('selectKecDesa');
+      if (selectKec) {
+        const prevKec = selectKec.value;
+        selectKec.innerHTML = daftarKecamatan
+          .map(k => `<option value="${k.id}">${k.nama_kecamatan}</option>`)
+          .join('');
+        if (prevKec && daftarKecamatan.some(k => String(k.id) === String(prevKec))) {
+          selectKec.value = prevKec;
+        }
+      }
+    } else {
+      // Admin Desa: Hanya ambil 1 desa miliknya & kecamatannya saja
+      const { data: dDesa, error: eDesa } = await supabase
+        .from('desa')
+        .select('*, kecamatan(id, nama_kecamatan), tps(id, nomor_tps)')
+        .eq('id', profil.desa_id);
+
+      if (eDesa) {
+        showMsg(`Gagal memuat wilayah desa: ${eDesa.message}`, true);
+        return;
+      }
+
+      daftarDesa = dDesa || [];
+      const desaSaya = daftarDesa[0];
+      if (desaSaya?.kecamatan) {
+        daftarKecamatan = [desaSaya.kecamatan];
+        openedKecIds.add(String(desaSaya.kecamatan.id));
+      } else {
+        daftarKecamatan = [];
+      }
     }
 
     renderListWilayah();
   }
 
+  function renderKartuDesa(d, kecId) {
+    const tpsSorted = [...(d.tps || [])].sort((a, b) =>
+      a.nomor_tps.localeCompare(b.nomor_tps, undefined, { numeric: true })
+    );
+    return `
+      <div class="desa-box">
+        <div class="desa-head">
+          <span class="desa-name">🏘️ ${d.nama_desa}</span>
+          <span class="target-badge">Target: ${Number(d.target_ktp || 0).toLocaleString('id-ID')} KTP</span>
+        </div>
+        <div class="desa-actions">
+          <button type="button" class="btn-wil-mini" data-edit-target="${d.id}" data-nama-desa="${d.nama_desa}" data-target-lama="${d.target_ktp || 0}" data-kec-id="${kecId}">
+            ✏️ Edit Target
+          </button>
+          <button type="button" class="btn-wil-mini primary" data-open-tps="${d.id}">
+            + TPS
+          </button>
+          ${isSuper ? `
+            <button type="button" class="btn-wil-mini danger" data-hapus-desa="${d.id}" data-nama-desa="${d.nama_desa}" data-kec-id="${kecId}">
+              Hapus
+            </button>
+          ` : ''}
+        </div>
+        <div class="tps-chips">
+          ${
+            tpsSorted.length > 0
+              ? tpsSorted.map(t => `
+                  <span class="tps-chip">
+                    TPS ${t.nomor_tps}
+                    <button type="button" title="Hapus TPS ${t.nomor_tps}" data-hapus-tps="${t.id}" data-nomor-tps="${t.nomor_tps}" data-nama-desa="${d.nama_desa}" data-desa-id="${d.id}" data-kec-id="${kecId}">×</button>
+                  </span>
+                `).join('')
+              : `<span style="font-size:12px; color:#94a3b8;">Belum ada TPS terdaftar</span>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
   function renderListWilayah() {
     const listEl = document.getElementById('listWilayah');
+
+    // TAMPILAN KHUSUS ADMIN DESA (HANYA DESANYA SENDIRI)
+    if (isAdminDesa) {
+      if (daftarDesa.length === 0) {
+        listEl.innerHTML = `<p style="font-size:13px; color:#64748b;">Data desa tugas tidak ditemukan.</p>`;
+        return;
+      }
+      const d = daftarDesa[0];
+      const namaKec = d.kecamatan?.nama_kecamatan || '';
+      listEl.innerHTML = `
+        ${namaKec ? `<div style="font-size:12px; font-weight:700; color:#1e3a8a; margin-bottom:8px;">📍 ${namaKec}</div>` : ''}
+        ${renderKartuDesa(d, d.kecamatan_id || '')}
+      `;
+      pasangEventAksiWilayah(listEl);
+      return;
+    }
+
+    // TAMPILAN SUPER ADMIN (SEMUA KECAMATAN)
     if (daftarKecamatan.length === 0) {
       listEl.innerHTML = `<p style="font-size:13px; color:#64748b;">Belum ada data kecamatan. Klik "+ Tambah Kecamatan" di atas.</p>`;
       return;
@@ -400,42 +544,7 @@ export async function render(container) {
 
       const htmlDesa = desaKec.length === 0
         ? `<p style="font-size:12.5px; color:#64748b;">Belum ada desa di kecamatan ini.</p>`
-        : desaKec.map(d => {
-            const tpsSorted = [...(d.tps || [])].sort((a, b) =>
-              a.nomor_tps.localeCompare(b.nomor_tps, undefined, { numeric: true })
-            );
-            return `
-              <div class="desa-box">
-                <div class="desa-head">
-                  <span class="desa-name">${d.nama_desa}</span>
-                  <span class="target-badge">Target: ${Number(d.target_ktp || 0).toLocaleString('id-ID')} KTP</span>
-                </div>
-                <div class="desa-actions">
-                  <button type="button" class="btn-wil-mini" data-edit-target="${d.id}" data-nama-desa="${d.nama_desa}" data-target-lama="${d.target_ktp || 0}" data-kec-id="${k.id}">
-                    ✏️ Edit Target
-                  </button>
-                  <button type="button" class="btn-wil-mini" data-open-tps="${d.id}" data-nama-desa="${d.nama_desa}" data-kec-id="${k.id}">
-                    + TPS
-                  </button>
-                  <button type="button" class="btn-wil-mini danger" data-hapus-desa="${d.id}" data-nama-desa="${d.nama_desa}" data-kec-id="${k.id}">
-                    Hapus
-                  </button>
-                </div>
-                <div class="tps-chips">
-                  ${
-                    tpsSorted.length > 0
-                      ? tpsSorted.map(t => `
-                          <span class="tps-chip">
-                            TPS ${t.nomor_tps}
-                            <button type="button" title="Hapus TPS ${t.nomor_tps}" data-hapus-tps="${t.id}" data-nomor-tps="${t.nomor_tps}" data-nama-desa="${d.nama_desa}" data-kec-id="${k.id}">×</button>
-                          </span>
-                        `).join('')
-                      : `<span style="font-size:12px; color:#94a3b8;">Belum ada TPS</span>`
-                  }
-                </div>
-              </div>
-            `;
-          }).join('');
+        : desaKec.map(d => renderKartuDesa(d, k.id)).join('');
 
       return `
         <div class="kec-card ${isOpen ? 'expanded' : ''}" id="kecCard-${k.id}">
@@ -455,7 +564,11 @@ export async function render(container) {
       `;
     }).join('');
 
-    // Toggle Rincian Kecamatan
+    pasangEventAksiWilayah(listEl);
+  }
+
+  function pasangEventAksiWilayah(listEl) {
+    // Toggle Rincian Kecamatan (Super Admin)
     listEl.querySelectorAll('[data-toggle-kec]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = String(btn.dataset.toggleKec);
@@ -472,35 +585,54 @@ export async function render(container) {
       });
     });
 
-    // + Desa langsung pada kecamatan terpilih
-    listEl.querySelectorAll('[data-add-desa-kec]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.getElementById('selectKecDesa').value = btn.dataset.addDesaKec;
-        document.getElementById('inputNamaDesa').value = '';
-        document.getElementById('inputTargetDesa').value = '100';
-        bukaModal('modalDesa');
-        document.getElementById('inputNamaDesa').focus();
+    // + Desa langsung pada kecamatan terpilih (Super Admin)
+    if (isSuper) {
+      listEl.querySelectorAll('[data-add-desa-kec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('selectKecDesa').value = btn.dataset.addDesaKec;
+          document.getElementById('inputNamaDesa').value = '';
+          document.getElementById('inputTargetDesa').value = '100';
+          bukaModal('modalDesa');
+          document.getElementById('inputNamaDesa').focus();
+        });
       });
-    });
 
-    // Hapus Kecamatan
-    listEl.querySelectorAll('[data-hapus-kec]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.dataset.hapusKec;
-        const nama = btn.dataset.namaKec;
-        if (!confirm(`Hapus "${nama}" beserta seluruh desa dan TPS di dalamnya?`)) return;
-        const { error } = await supabase.from('kecamatan').delete().eq('id', id);
-        if (error) return showMsg(`Gagal menghapus kecamatan: ${error.message}`, true);
-        openedKecIds.delete(String(id));
-        showMsg(`Kecamatan "${nama}" berhasil dihapus.`);
-        await muatWilayah();
+      listEl.querySelectorAll('[data-hapus-kec]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.hapusKec;
+          const nama = btn.dataset.namaKec;
+          if (!confirm(`Hapus "${nama}" beserta seluruh desa dan TPS di dalamnya?`)) return;
+          const { error } = await supabase.from('kecamatan').delete().eq('id', id);
+          if (error) return showMsg(`Gagal menghapus kecamatan: ${error.message}`, true);
+          openedKecIds.delete(String(id));
+          showMsg(`Kecamatan "${nama}" berhasil dihapus.`);
+          await muatWilayah();
+        });
       });
-    });
 
-    // Edit Target Desa
+      listEl.querySelectorAll('[data-hapus-desa]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const desaId = btn.dataset.hapusDesa;
+          const namaDesa = btn.dataset.namaDesa;
+          const kecId = btn.dataset.kecId;
+          if (!confirm(`Hapus "${namaDesa}" beserta semua TPS di dalamnya?`)) return;
+          const { error } = await supabase.from('desa').delete().eq('id', desaId);
+          if (error) return showMsg(`Gagal menghapus desa: ${error.message}`, true);
+          openedKecIds.add(String(kecId));
+          showMsg(`"${namaDesa}" berhasil dihapus.`);
+          await muatWilayah();
+        });
+      });
+    }
+
+    // Edit Target Desa (Super Admin & Admin Desa untuk desanya)
     listEl.querySelectorAll('[data-edit-target]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const desaId = btn.dataset.editTarget;
+        const desaId = String(btn.dataset.editTarget);
+        if (!isSuper && desaId !== myDesaId) {
+          return showMsg('Anda hanya dapat mengubah target desa Anda sendiri.', true);
+        }
+
         const namaDesa = btn.dataset.namaDesa;
         const targetLama = btn.dataset.targetLama;
         const kecId = btn.dataset.kecId;
@@ -512,7 +644,7 @@ export async function render(container) {
 
         const { error } = await supabase.from('desa').update({ target_ktp: angka }).eq('id', desaId);
         if (error) return showMsg(`Gagal memperbarui target: ${error.message}`, true);
-        openedKecIds.add(String(kecId));
+        if (kecId) openedKecIds.add(String(kecId));
         showMsg(`Target KTP ${namaDesa} diperbarui menjadi ${angka.toLocaleString('id-ID')}.`);
         await muatWilayah();
       });
@@ -521,49 +653,22 @@ export async function render(container) {
     // Buka Modal + TPS
     listEl.querySelectorAll('[data-open-tps]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const desaId = parseInt(btn.dataset.openTps, 10);
-        const namaDesa = btn.dataset.namaDesa;
-        const kecId = btn.dataset.kecId;
-        const desaObj = daftarDesa.find(d => d.id === desaId);
-        const tpsExisting = (desaObj?.tps || [])
-          .map(t => t.nomor_tps)
-          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-        document.getElementById('tpsDesaId').value = desaId;
-        document.getElementById('tpsKecId').value = kecId;
-        document.getElementById('judulModalTps').textContent = `Tambah TPS — ${namaDesa}`;
-        document.getElementById('infoTpsSudahAda').innerHTML =
-          tpsExisting.length > 0
-            ? `TPS sudah terdaftar: <strong>${tpsExisting.map(n => 'TPS ' + n).join(', ')}</strong>`
-            : `Belum ada TPS terdaftar di ${namaDesa}.`;
-
-        document.getElementById('inputNomorTps').value = '';
-        document.getElementById('peringatanTpsKembar').innerHTML = '';
-        document.getElementById('btnSimpanTps').disabled = false;
-
-        bukaModal('modalTps');
-        document.getElementById('inputNomorTps').focus();
-      });
-    });
-
-    // Hapus Desa
-    listEl.querySelectorAll('[data-hapus-desa]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const desaId = btn.dataset.hapusDesa;
-        const namaDesa = btn.dataset.namaDesa;
-        const kecId = btn.dataset.kecId;
-        if (!confirm(`Hapus "${namaDesa}" beserta semua TPS di dalamnya?`)) return;
-        const { error } = await supabase.from('desa').delete().eq('id', desaId);
-        if (error) return showMsg(`Gagal menghapus desa: ${error.message}`, true);
-        openedKecIds.add(String(kecId));
-        showMsg(`"${namaDesa}" berhasil dihapus.`);
-        await muatWilayah();
+        const desaId = String(btn.dataset.openTps);
+        if (!isSuper && desaId !== myDesaId) {
+          return showMsg('Anda hanya dapat menambah TPS di desa Anda sendiri.', true);
+        }
+        const desaObj = daftarDesa.find(d => String(d.id) === desaId);
+        bukaModalTambahTpsUntukDesa(desaObj);
       });
     });
 
     // Hapus TPS
     listEl.querySelectorAll('[data-hapus-tps]').forEach(btn => {
       btn.addEventListener('click', async () => {
+        const desaId = String(btn.dataset.desaId || '');
+        if (!isSuper && desaId !== myDesaId) {
+          return showMsg('Anda hanya dapat menghapus TPS di desa Anda sendiri.', true);
+        }
         const tpsId = btn.dataset.hapusTps;
         const nomorTps = btn.dataset.nomorTps;
         const namaDesa = btn.dataset.namaDesa;
@@ -571,77 +676,80 @@ export async function render(container) {
         if (!confirm(`Hapus TPS ${nomorTps} dari ${namaDesa}?`)) return;
         const { error } = await supabase.from('tps').delete().eq('id', tpsId);
         if (error) return showMsg(`Gagal menghapus TPS: ${error.message}`, true);
-        openedKecIds.add(String(kecId));
+        if (kecId) openedKecIds.add(String(kecId));
         showMsg(`TPS ${nomorTps} di ${namaDesa} berhasil dihapus.`);
         await muatWilayah();
       });
     });
   }
 
-  // Submit Tambah Kecamatan
-  document.getElementById('formTambahKec').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nama = document.getElementById('inputNamaKec').value.trim();
-    if (!nama) return;
+  if (isSuper) {
+    document.getElementById('formTambahKec')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nama = document.getElementById('inputNamaKec').value.trim();
+      if (!nama) return;
 
-    const { data, error } = await supabase
-      .from('kecamatan')
-      .insert({ nama_kecamatan: nama })
-      .select()
-      .single();
+      const { data, error } = await supabase
+        .from('kecamatan')
+        .insert({ nama_kecamatan: nama })
+        .select()
+        .single();
 
-    if (error) return showMsg(`Gagal menambah kecamatan: ${error.message}`, true);
-    if (data?.id) openedKecIds.add(String(data.id));
-    tutupModal('modalKec');
-    showMsg(`Kecamatan "${nama}" berhasil ditambahkan.`);
-    await muatWilayah();
-  });
+      if (error) return showMsg(`Gagal menambah kecamatan: ${error.message}`, true);
+      if (data?.id) openedKecIds.add(String(data.id));
+      tutupModal('modalKec');
+      showMsg(`Kecamatan "${nama}" berhasil ditambahkan.`);
+      await muatWilayah();
+    });
 
-  // Submit Tambah Desa (Juga Anti-Dobel per Kecamatan)
-  document.getElementById('formTambahDesa').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const kecamatan_id = parseInt(document.getElementById('selectKecDesa').value, 10);
-    const nama_desa = document.getElementById('inputNamaDesa').value.trim();
-    const target_ktp = parseInt(document.getElementById('inputTargetDesa').value, 10) || 0;
+    document.getElementById('formTambahDesa')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const kecamatan_id = parseInt(document.getElementById('selectKecDesa').value, 10);
+      const nama_desa = document.getElementById('inputNamaDesa').value.trim();
+      const target_ktp = parseInt(document.getElementById('inputTargetDesa').value, 10) || 0;
 
-    if (!kecamatan_id || !nama_desa) return;
+      if (!kecamatan_id || !nama_desa) return;
 
-    const desaKembar = daftarDesa.find(
-      d => String(d.kecamatan_id) === String(kecamatan_id) &&
-           d.nama_desa.trim().toLowerCase() === nama_desa.toLowerCase()
-    );
-    if (desaKembar) {
+      const desaKembar = daftarDesa.find(
+        d => String(d.kecamatan_id) === String(kecamatan_id) &&
+             d.nama_desa.trim().toLowerCase() === nama_desa.toLowerCase()
+      );
+      if (desaKembar) {
+        tutupModal('modalDesa');
+        return showMsg(`DITOLAK: "${nama_desa}" sudah terdaftar di kecamatan ini!`, true);
+      }
+
+      const { error } = await supabase
+        .from('desa')
+        .insert({ kecamatan_id, nama_desa, target_ktp });
+
+      if (error) return showMsg(`Gagal menambah desa: ${error.message}`, true);
+      openedKecIds.add(String(kecamatan_id));
       tutupModal('modalDesa');
-      return showMsg(`DITOLAK: "${nama_desa}" sudah terdaftar di kecamatan ini!`, true);
-    }
+      showMsg(`"${nama_desa}" berhasil ditambahkan.`);
+      await muatWilayah();
+    });
+  }
 
-    const { error } = await supabase
-      .from('desa')
-      .insert({ kecamatan_id, nama_desa, target_ktp });
-
-    if (error) return showMsg(`Gagal menambah desa: ${error.message}`, true);
-    openedKecIds.add(String(kecamatan_id));
-    tutupModal('modalDesa');
-    showMsg(`"${nama_desa}" berhasil ditambahkan.`);
-    await muatWilayah();
-  });
-
-  // Submit Tambah TPS (ANTI-DOBEL)
+  // Submit Tambah TPS (ANTI-DOBEL & TERKUNCI PER DESA UNTUK ADMIN DESA)
   document.getElementById('formTambahTps').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btnSimpanTps');
     btn.disabled = true;
 
-    const desa_id = parseInt(document.getElementById('tpsDesaId').value, 10);
+    const rawDesaId = document.getElementById('tpsDesaId').value;
+    const desa_id = isSuper ? parseInt(rawDesaId, 10) : parseInt(myDesaId, 10);
     const kecId = document.getElementById('tpsKecId').value;
     const nomor_tps = normalisasiNomorTps(document.getElementById('inputNomorTps').value);
 
     try {
+      if (!isSuper && String(rawDesaId) !== myDesaId) {
+        throw new Error('Akses ditolak: Anda hanya boleh menambah TPS di desa Anda sendiri.');
+      }
       if (!desa_id || !nomor_tps) {
         throw new Error('Nomor TPS tidak boleh kosong.');
       }
 
-      // Cek langsung ke Supabase agar 100% akurat
       const { data: tpsExisting, error: cekErr } = await supabase
         .from('tps')
         .select('id, nomor_tps')
@@ -654,7 +762,7 @@ export async function render(container) {
       );
 
       if (duplikat) {
-        const desaObj = daftarDesa.find(d => d.id === desa_id);
+        const desaObj = daftarDesa.find(d => String(d.id) === String(desa_id));
         throw new Error(
           `DITOLAK: TPS ${nomor_tps} sudah terdaftar di ${desaObj?.nama_desa || 'desa ini'}!`
         );
@@ -666,9 +774,9 @@ export async function render(container) {
 
       if (insErr) throw insErr;
 
-      openedKecIds.add(String(kecId));
+      if (kecId) openedKecIds.add(String(kecId));
       tutupModal('modalTps');
-      const desaObj = daftarDesa.find(d => d.id === desa_id);
+      const desaObj = daftarDesa.find(d => String(d.id) === String(desa_id));
       showMsg(`TPS ${nomor_tps} berhasil ditambahkan ke ${desaObj?.nama_desa || 'desa'}.`);
       await muatWilayah();
     } catch (err) {
