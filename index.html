@@ -11,6 +11,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
@@ -23,6 +24,22 @@
     .container {
       max-width: 720px;
       margin: 0 auto;
+    }
+
+    /* EFEK KARTU MENYALA GARIS BIRU SAAT DIKETUK */
+    .tap-glow-card {
+      border: 1.5px solid transparent;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.14s ease;
+      cursor: pointer;
+    }
+
+    .tap-glow-card:active {
+      transform: scale(0.992);
+    }
+
+    .tap-glow-card.card-glow-active {
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22), 0 8px 22px rgba(37, 99, 235, 0.26) !important;
     }
 
     /* HEADER GRADIENT */
@@ -160,12 +177,11 @@
       padding: 13px 15px;
       box-shadow: 0 4px 14px rgba(30, 75, 184, 0.11);
       margin-bottom: 14px;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
     .live-ticker-card.has-fresh {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 6px 16px rgba(30, 75, 184, 0.16);
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14), 0 6px 16px rgba(30, 75, 184, 0.16);
     }
 
     .ticker-top-bar {
@@ -388,6 +404,16 @@
       grid-template-columns: 24px minmax(105px, 1.15fr) 1fr auto;
       align-items: center;
       gap: 10px;
+      padding: 4px 6px;
+      border-radius: 10px;
+      border: 1.5px solid transparent;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .rank-row.card-glow-active {
+      background: #f8fbff;
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16) !important;
     }
 
     .rank-num {
@@ -486,9 +512,16 @@
 
     .top-desa-item {
       background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      border: 1.5px solid #e2e8f0;
       border-radius: 12px;
       padding: 11px 12px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .top-desa-item.card-glow-active {
+      background: #ffffff;
+      border-color: #2563eb !important;
+      box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2), 0 4px 12px rgba(37, 99, 235, 0.18) !important;
     }
 
     .top-desa-top {
@@ -553,7 +586,7 @@
 <body>
   <div class="container">
     <!-- HEADER -->
-    <div class="dash-header">
+    <div class="dash-header tap-glow-card">
       <div>
         <h2>PANTAU TIM</h2>
         <p id="statusLive">🟡 Menghubungkan...</p>
@@ -562,7 +595,7 @@
     </div>
 
     <!-- FILTER WILAYAH UTAMA -->
-    <div class="filter-bar">
+    <div class="filter-bar tap-glow-card">
       <label for="filterKecGrafik">📍 Wilayah:</label>
       <select id="filterKecGrafik" class="filter-kec-select" aria-label="Filter Wilayah">
         <option value="">Semua Kecamatan (9 Kecamatan)</option>
@@ -571,28 +604,28 @@
 
     <!-- 4 KARTU STATISTIK RINGKAS -->
     <div class="card-grid">
-      <div class="stat-card green">
+      <div class="stat-card green tap-glow-card">
         <h4>SUARA MASUK</h4>
         <div class="angka" id="statSuara">0</div>
         <div class="keterangan" id="ketSuaraTps">🗳️ 0 / 0 TPS lapor</div>
         <div class="sub-info" id="subSuaraTidakSah">Tidak sah: 0 suara</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card tap-glow-card">
         <h4>KTP TERKUMPUL</h4>
         <div class="angka" id="statKtp">0</div>
         <div class="keterangan" id="ketKtpPersen">📋 0% dari Target</div>
         <div class="sub-info" id="subKtpTarget">Target: 0 KTP</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card tap-glow-card">
         <h4>TPS TERDAFTAR</h4>
         <div class="angka" id="statTotalTps">0</div>
         <div class="keterangan" id="ketTotalTps">📍 0 Kecamatan</div>
         <div class="sub-info" id="subTotalDesa">0 Desa terdaftar</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card tap-glow-card">
         <h4>TIM LAPANGAN</h4>
         <div class="angka" id="statTim">0</div>
         <div class="keterangan">👥 Anggota Tim Aktif</div>
@@ -601,7 +634,7 @@
     </div>
 
     <!-- KARTU NOTIFIKASI LIVE (ROTASI OTOMATIS 5 TERAKHIR) -->
-    <div class="live-ticker-card" id="liveTickerCard">
+    <div class="live-ticker-card tap-glow-card" id="liveTickerCard">
       <div class="ticker-top-bar">
         <div class="ticker-brand">
           <span class="live-pulse-dot"></span>
@@ -622,7 +655,7 @@
     </div>
 
     <!-- GRAFIK 1: PEROLEHAN SUARA PER KECAMATAN / DESA (BATANG HORIZONTAL LURUS) -->
-    <div class="section-card">
+    <div class="section-card tap-glow-card">
       <div class="section-title" id="judulPeringkatWilayah">🏆 Perolehan Suara Per Kecamatan</div>
       <div class="section-sub" id="subPeringkatWilayah">Urut dari yang tertinggi — lengkap dengan jumlah KTP</div>
       <div id="rankWilayahList" class="rank-list">
@@ -631,7 +664,7 @@
     </div>
 
     <!-- GRAFIK 2: TREN SUARA MASUK (PAGI - SIANG - SORE - MALAM) -->
-    <div class="section-card">
+    <div class="section-card tap-glow-card">
       <div class="section-title">📈 Tren Suara Masuk</div>
       <div class="section-sub">Akumulasi suara masuk berdasarkan waktu laporan C1</div>
       <div class="line-wrap">
@@ -640,7 +673,7 @@
     </div>
 
     <!-- GRAFIK 3: PERINGKAT 5 DESA TERATAS -->
-    <div class="section-card">
+    <div class="section-card tap-glow-card">
       <div class="section-title">🥇 Peringkat 5 Desa Teratas</div>
       <div class="section-sub">Perolehan suara &amp; progres pengumpulan KTP desa</div>
       <div id="topDesaList" class="top-desa-list">
@@ -654,8 +687,25 @@
   <script type="module">
     import { supabase } from './js/config.js';
 
-    document.getElementById('btnPanelAdmin').addEventListener('click', () => {
+    document.getElementById('btnPanelAdmin').addEventListener('click', (e) => {
+      e.stopPropagation();
       window.location.assign(new URL('./login.html', window.location.href).href);
+    });
+
+    // Interaksi Ketuk Kartu -> Menyala Garis Biru Keliling
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('button, select, option, input, a')) return;
+
+      const kartuDiketik = e.target.closest('.tap-glow-card');
+      const sudahMenyala = kartuDiketik?.classList.contains('card-glow-active');
+
+      document.querySelectorAll('.tap-glow-card.card-glow-active').forEach(el => {
+        el.classList.remove('card-glow-active');
+      });
+
+      if (kartuDiketik && !sudahMenyala) {
+        kartuDiketik.classList.add('card-glow-active');
+      }
     });
 
     let trendChart = null;
@@ -834,7 +884,6 @@
       events.sort((a, b) => new Date(b.waktu || 0).getTime() - new Date(a.waktu || 0).getTime());
       const top5 = events.slice(0, 5);
 
-      // Tandai "BARU" jika event baru masuk dalam 2 menit terakhir atau baru terdeteksi realtime
       const sekarang = Date.now();
       top5.forEach(ev => {
         const ts = ev.waktu ? new Date(ev.waktu).getTime() : 0;
@@ -907,7 +956,8 @@
         : '';
 
       tickerDotsEl.querySelectorAll('[data-dot-idx]').forEach(dot => {
-        dot.addEventListener('click', () => {
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
           tickerIndex = parseInt(dot.dataset.dotIdx, 10) || 0;
           renderSlideNotifikasi();
           mulaiRotasiOtomatis(6000);
@@ -928,14 +978,16 @@
       }, jedaAwalMs);
     }
 
-    document.getElementById('btnTickerPrev').addEventListener('click', () => {
+    document.getElementById('btnTickerPrev').addEventListener('click', (e) => {
+      e.stopPropagation();
       if (tickerItems.length <= 1) return;
       tickerIndex = (tickerIndex - 1 + tickerItems.length) % tickerItems.length;
       renderSlideNotifikasi();
       mulaiRotasiOtomatis(6500);
     });
 
-    document.getElementById('btnTickerNext').addEventListener('click', () => {
+    document.getElementById('btnTickerNext').addEventListener('click', (e) => {
+      e.stopPropagation();
       if (tickerItems.length <= 1) return;
       tickerIndex = (tickerIndex + 1) % tickerItems.length;
       renderSlideNotifikasi();
@@ -952,7 +1004,6 @@
     function renderSemuaKomponen() {
       const selectedKecId = filterKecEl.value;
 
-      // Deduplikasi desa berdasarkan ID agar tidak pernah muncul ganda
       const uniqueDesaMap = new Map();
       cacheDesa.forEach(d => {
         if (!uniqueDesaMap.has(d.id)) uniqueDesaMap.set(d.id, d);
@@ -1009,10 +1060,10 @@
       document.getElementById('statTim').textContent = filteredTim.length.toLocaleString('id-ID');
       document.getElementById('subTimInfo').textContent = `Admin: ${jmlAdmin} • KTP: ${jmlPengepul} • Saksi: ${jmlSaksi}`;
 
-      // 1B. Update Kartu Notifikasi Live (Rotasi 5 Terakhir)
+      // 1B. Update Kartu Notifikasi Live
       bangunDaftarNotifikasi(selectedKecId, uniqueDesaMap, kecNameMap, tpsMap);
 
-      // 2. Render Peringkat Batang Horizontal Lurus (Per Kecamatan atau Per Desa)
+      // 2. Render Peringkat Batang Horizontal Lurus
       const rankListEl = document.getElementById('rankWilayahList');
       const judulRankEl = document.getElementById('judulPeringkatWilayah');
       const subRankEl = document.getElementById('subPeringkatWilayah');
@@ -1108,7 +1159,7 @@
           }).join('')
         : `<p style="font-size:13px; color:#64748b;">Belum ada data wilayah.</p>`;
 
-      // 3. Update Grafik Garis Tren Suara Masuk (Pagi, Siang, Sore, Malam)
+      // 3. Update Grafik Garis Tren Suara Masuk
       if (trendChart) {
         let pagi = 0;
         let siang = 0;
@@ -1170,7 +1221,7 @@
 
       topDesaEl.innerHTML = top5Desa.length > 0
         ? top5Desa.map((item, idx) => `
-            <div class="top-desa-item">
+            <div class="top-desa-item tap-glow-card">
               <div class="top-desa-top">
                 <div>
                   <div class="top-desa-name">#${idx + 1} ${item.namaDesa}</div>
