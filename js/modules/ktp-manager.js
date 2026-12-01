@@ -52,6 +52,14 @@ async function kompresDanUploadKeDrive(file, jenis, namaFile) {
   return json.url;
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export async function render(container, profil) {
   const isSuper = profil.role === 'super_admin';
   const isAdminDesa = profil.role === 'admin_desa';
@@ -651,7 +659,7 @@ export async function render(container, profil) {
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
         <h2 style="margin:0;">Data Terkumpul (<span id="totalKtpCount">0</span>)</h2>
-        <button type="button" class="btn-mini" id="btnExportKtp">⬇ Unduh CSV</button>
+        <button type="button" class="btn-mini" id="btnPrintKtp" style="background:#eff6ff; color:#1e3a8a; border-color:#93c5fd; font-weight:700;">🖨️ Print / Simpan</button>
       </div>
 
       <div class="form-grid" style="margin-bottom:8px;">
@@ -815,6 +823,7 @@ export async function render(container, profil) {
   let cacheListKtp = [];
   let cacheGrupDesaPengepul = [];
   let cacheRekapById = new Map();
+  let targetPengepulAktif = Number(profil.target_ktp || 0);
 
   const desaEl = document.getElementById('ktpDesa');
   const tpsEl = document.getElementById('ktpTps');
@@ -977,6 +986,7 @@ export async function render(container, profil) {
     const belumTps = totalSaya - adaTps;
     const hariIni = milikSaya.filter(r => r.created_at && new Date(r.created_at) >= awalHariIni).length;
     const targetSaya = Number(profilTerbaru?.target_ktp ?? profil.target_ktp ?? 0);
+    targetPengepulAktif = targetSaya;
 
     const elTotal = document.getElementById('statPengepulTotal');
     const elHariIni = document.getElementById('statPengepulHariIni');
@@ -1684,55 +1694,237 @@ export async function render(container, profil) {
   if (filterDesaEl) filterDesaEl.addEventListener('change', muatKtp);
   if (filterPenginputEl) filterPenginputEl.addEventListener('change', muatKtp);
 
-  document.getElementById('btnExportKtp').addEventListener('click', async () => {
-    const btn = document.getElementById('btnExportKtp');
+  document.getElementById('btnPrintKtp').addEventListener('click', async () => {
+    const btn = document.getElementById('btnPrintKtp');
+    btn.disabled = true;
     btn.textContent = 'Menyiapkan...';
 
-    let query = supabase
-      .from('data_ktp')
-      .select('nik, nama, alamat, foto_ktp_url, created_at, desa(nama_desa), tps(nomor_tps), users_tim(nama_lengkap, email)')
-      .order('created_at', { ascending: false })
-      .limit(15000);
+    try {
+      let query = supabase
+        .from('data_ktp')
+        .select('nik, nama, alamat, created_at, desa(nama_desa), tps(nomor_tps), users_tim(nama_lengkap)')
+        .order('created_at', { ascending: false })
+        .limit(15000);
 
-    if (!isSuper && profil.desa_id) {
-      query = query.eq('desa_id', profil.desa_id);
-    } else if (filterDesaEl && filterDesaEl.value) {
-      query = query.eq('desa_id', parseInt(filterDesaEl.value, 10));
+      let judulLaporan = 'REKAP DATA KTP PENDUKUNG';
+      let subJudul = '';
+
+      if (isPengepul) {
+        // Khusus Pengepul: hanya cetak data yang diinput oleh pengepul tersebut
+        query = query.eq('pengepul_id', profil.id);
+        const namaDesaUser = namaDesaById.get(String(profil.desa_id)) || '';
+        judulLaporan = `REKAP SETORAN KTP — ${(profil.nama_lengkap || 'PENGEPUL').toUpperCase()}`;
+        subJudul = namaDesaUser ? `Desa ${namaDesaUser}` : 'Pengepul KTP';
+      } else {
+        if (!isSuper && profil.desa_id) {
+          query = query.eq('desa_id', profil.desa_id);
+          subJudul = `Desa ${namaDesaById.get(String(profil.desa_id)) || ''}`;
+        } else if (filterDesaEl && filterDesaEl.value) {
+          query = query.eq('desa_id', parseInt(filterDesaEl.value, 10));
+          subJudul = `Desa ${namaDesaById.get(String(filterDesaEl.value)) || ''}`;
+        }
+
+        if (filterPenginputEl && filterPenginputEl.value) {
+          query = query.eq('pengepul_id', filterPenginputEl.value);
+          const pObj = daftarPengepul.find(u => String(u.id) === String(filterPenginputEl.value));
+          if (pObj) {
+            judulLaporan = `REKAP SETORAN KTP — ${pObj.nama_lengkap.toUpperCase()}`;
+          }
+        }
+      }
+
+      if (filterTpsEl.value === 'kosong') {
+        query = query.is('tps_id', null);
+      } else if (filterTpsEl.value === 'ada') {
+        query = query.not('tps_id', 'is', null);
+      }
+
+      const { data, error } = await query;
+
+      if (error || !data || data.length === 0) {
+        return showMsg('Tidak ada data KTP untuk dicetak / disimpan.', true);
+      }
+
+      const totalData = data.length;
+      const sudahTps = data.filter(r => Boolean(r.tps?.nomor_tps)).length;
+      const belumTps = totalData - sudahTps;
+      const waktuCetak = new Date().toLocaleString('id-ID', {
+        day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      const infoTargetHtml = isPengepul
+        ? `<div><strong>Nama Pengepul:</strong> ${escapeHtml(profil.nama_lengkap || '-')}</div>
+           <div><strong>Capaian / Target:</strong> ${totalData.toLocaleString('id-ID')}${targetPengepulAktif > 0 ? ' / ' + targetPengepulAktif.toLocaleString('id-ID') + ' KTP' : ' KTP'}</div>`
+        : '';
+
+      const barisTabel = data.map((r, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td style="font-family:monospace; font-weight:600;">${escapeHtml(r.nik)}</td>
+          <td><strong>${escapeHtml(r.nama)}</strong></td>
+          <td>${escapeHtml(r.desa?.nama_desa || '-')}</td>
+          <td style="text-align:center;">${r.tps?.nomor_tps ? 'TPS ' + escapeHtml(r.tps.nomor_tps) : '-'}</td>
+          <td>${escapeHtml(r.alamat || '-')}</td>
+          ${!isPengepul ? `<td>${escapeHtml(r.users_tim?.nama_lengkap || '-')}</td>` : ''}
+        </tr>
+      `).join('');
+
+      const htmlPrint = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(judulLaporan)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0f172a;
+      margin: 0;
+      padding: 18px;
+      background: #ffffff;
     }
-
-    if (filterPenginputEl && filterPenginputEl.value) {
-      query = query.eq('pengepul_id', filterPenginputEl.value);
+    .toolbar-print {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
     }
-
-    const { data, error } = await query;
-    btn.textContent = '⬇ Unduh CSV';
-
-    if (error || !data || data.length === 0) {
-      return showMsg('Tidak ada data untuk diunduh.', true);
+    .btn-act {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
     }
+    .btn-print-now { background: #1e3a8a; color: #ffffff; }
+    .btn-close-win { background: #e2e8f0; color: #334155; }
+    .kop {
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .kop h1 {
+      margin: 0;
+      font-size: 17px;
+      color: #1e3a8a;
+    }
+    .kop .sub {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 3px;
+    }
+    .meta-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #1e3a8a;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    @media print {
+      .toolbar-print { display: none !important; }
+      body { padding: 0; }
+      th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar-print">
+    <button type="button" class="btn-act btn-print-now" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    <button type="button" class="btn-act btn-close-win" onclick="window.close()">Tutup</button>
+  </div>
 
-    const baris = [
-      ['NIK', 'Nama Lengkap', 'Desa', 'TPS', 'Alamat', 'Link Foto KTP', 'Diinput Oleh', 'Email Penginput', 'Waktu Input'].join(','),
-      ...data.map(r => [
-        `"${r.nik}"`,
-        `"${(r.nama || '').replace(/"/g, '""')}"`,
-        `"${r.desa?.nama_desa || ''}"`,
-        `"${r.tps?.nomor_tps || ''}"`,
-        `"${(r.alamat || '').replace(/"/g, '""')}"`,
-        `"${r.foto_ktp_url || ''}"`,
-        `"${(r.users_tim?.nama_lengkap || '').replace(/"/g, '""')}"`,
-        `"${r.users_tim?.email || ''}"`,
-        `"${new Date(r.created_at).toLocaleString('id-ID')}"`
-      ].join(','))
-    ];
+  <div class="kop">
+    <h1>${escapeHtml(judulLaporan)}</h1>
+    <div class="sub">${subJudul ? escapeHtml(subJudul) + ' • ' : ''}Dicetak pada ${escapeHtml(waktuCetak)}</div>
+  </div>
 
-    const blob = new Blob([baris.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rekap-ktp-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  <div class="meta-box">
+    ${infoTargetHtml}
+    <div><strong>Total KTP Terkumpul:</strong> ${totalData.toLocaleString('id-ID')} KTP</div>
+    <div><strong>Sudah Ada TPS:</strong> ${sudahTps.toLocaleString('id-ID')}</div>
+    <div><strong>Belum Ada TPS:</strong> ${belumTps.toLocaleString('id-ID')}</div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px; text-align:center;">No</th>
+        <th>NIK</th>
+        <th>Nama Lengkap</th>
+        <th>Desa</th>
+        <th style="text-align:center;">TPS</th>
+        <th>Alamat / Dusun</th>
+        ${!isPengepul ? '<th>Pengepul</th>' : ''}
+      </tr>
+    </thead>
+    <tbody>
+      ${barisTabel}
+    </tbody>
+  </table>
+
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => window.print(), 300);
+    });
+  </script>
+</body>
+</html>`;
+
+      const winPrint = window.open('', '_blank');
+      if (winPrint) {
+        winPrint.document.open();
+        winPrint.document.write(htmlPrint);
+        winPrint.document.close();
+      } else {
+        // Fallback jika pop-up diblokir browser HP: cetak lewat iframe tersembunyi
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(htmlPrint);
+        doc.close();
+        setTimeout(() => {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          setTimeout(() => iframe.remove(), 2000);
+        }, 400);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🖨️ Print / Simpan';
+    }
   });
 
   await muatKtp();
